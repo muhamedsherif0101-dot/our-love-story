@@ -420,32 +420,59 @@ function editAlbum(a) {
       rangeLabels.append(startTime, endTime);
       const track = document.createElement("div"); track.className = "iphone-trim-track";
       const selected = document.createElement("div"); selected.className = "iphone-trim-selected";
-      const startInput = document.createElement("input"); startInput.type = "range"; startInput.min = "0"; startInput.max = "100"; startInput.step = ".1"; startInput.value = "0"; startInput.setAttribute("aria-label", "Trim start");
-      const endInput = document.createElement("input"); endInput.type = "range"; endInput.min = "0"; endInput.max = "100"; endInput.step = ".1"; endInput.value = "100"; endInput.setAttribute("aria-label", "Trim end");
-      startInput.className = "iphone-trim-range trim-start"; endInput.className = "iphone-trim-range trim-end";
-      track.append(selected, startInput, endInput);
+      const startHandle = document.createElement("button"); startHandle.type = "button"; startHandle.className = "iphone-trim-handle trim-start"; startHandle.setAttribute("aria-label", "Drag to set video start"); startHandle.title = "Video start";
+      const endHandle = document.createElement("button"); endHandle.type = "button"; endHandle.className = "iphone-trim-handle trim-end"; endHandle.setAttribute("aria-label", "Drag to set video end"); endHandle.title = "Video end";
+      track.append(selected, startHandle, endHandle);
       const durationText = document.createElement("small"); durationText.textContent = "Reading duration…";
       const formatTime = value => { const n = Math.max(0, Math.floor(value || 0)); return `${String(Math.floor(n / 60)).padStart(2,"0")}:${String(n % 60).padStart(2,"0")}`; };
-      let duration = 0;
-      const updateRange = (which) => {
+      let duration = 0, startPercent = 0, endPercent = 100;
+      const updateRange = () => {
         if (!duration) return;
-        let a = Number(startInput.value), b = Number(endInput.value);
-        if (which === "start" && a >= b) { a = Math.max(0, b - 1); startInput.value = a; }
-        if (which === "end" && b <= a) { b = Math.min(100, a + 1); endInput.value = b; }
-        const start = duration * a / 100, end = duration * b / 100;
-        selected.style.left = `${a}%`; selected.style.width = `${b-a}%`;
+        const start = duration * startPercent / 100, end = duration * endPercent / 100;
+        selected.style.left = `${startPercent}%`; selected.style.width = `${endPercent-startPercent}%`;
+        startHandle.style.left = `${startPercent}%`; endHandle.style.left = `${endPercent}%`;
         startTime.textContent = formatTime(start); endTime.textContent = formatTime(end);
         selectedVideoSettings.set(index, { start, end, duration });
       };
+      const bindDrag = (handle, which) => {
+        let dragging = false;
+        const moveTo = clientX => {
+          const rect = track.getBoundingClientRect();
+          if (!rect.width) return;
+          const value = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+          const minGap = Math.min(1, 100 / Math.max(duration, 1));
+          if (which === "start") startPercent = Math.min(value, endPercent - minGap);
+          else endPercent = Math.max(value, startPercent + minGap);
+          startPercent = Math.max(0, startPercent); endPercent = Math.min(100, endPercent);
+          updateRange();
+        };
+        handle.addEventListener("pointerdown", event => {
+          if (!duration) return;
+          event.preventDefault(); dragging = true;
+          try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+          moveTo(event.clientX);
+        });
+        handle.addEventListener("pointermove", event => { if (dragging) { event.preventDefault(); moveTo(event.clientX); } });
+        const stop = () => { dragging = false; };
+        handle.addEventListener("pointerup", stop);
+        handle.addEventListener("pointercancel", stop);
+        handle.addEventListener("lostpointercapture", stop);
+        handle.addEventListener("keydown", event => {
+          if (!duration || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const delta = event.shiftKey ? 5 : 1;
+          if (which === "start") startPercent = event.key === "Home" ? 0 : event.key === "End" ? endPercent - 1 : Math.max(0, Math.min(endPercent - 1, startPercent + (event.key === "ArrowRight" ? delta : -delta)));
+          else endPercent = event.key === "End" ? 100 : event.key === "Home" ? startPercent + 1 : Math.max(startPercent + 1, Math.min(100, endPercent + (event.key === "ArrowRight" ? delta : -delta)));
+          updateRange();
+        });
+      };
+      bindDrag(startHandle, "start"); bindDrag(endHandle, "end");
       preview.addEventListener("loadedmetadata", () => {
         duration = Number.isFinite(preview.duration) ? preview.duration : 0;
-        startInput.max = endInput.max = "100";
-        startInput.value = "0"; endInput.value = "100";
-        durationText.textContent = `Full video: ${formatTime(duration)}`;
-        updateRange("end");
+        startPercent = 0; endPercent = 100;
+        durationText.textContent = `Full video: ${formatTime(duration)} — drag either handle`;
+        updateRange();
       });
-      startInput.addEventListener("input", () => updateRange("start"));
-      endInput.addEventListener("input", () => updateRange("end"));
       trimHeading.innerHTML = '<span>TRIM CLIP</span><span>Drag the handles</span>';
       trimBox.append(trimHeading, rangeLabels, track, durationText);
       item.append(name, size, preview, trimBox);
