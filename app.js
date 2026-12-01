@@ -126,14 +126,14 @@ function createVideoCard(video) {
   const previewButton = document.createElement("button");
   previewButton.type = "button";
   previewButton.className = "video-thumb-button";
-  previewButton.setAttribute("aria-label", `Play ${video.title || "memory"}`);
+  previewButton.setAttribute("aria-label", "Play memory video");
 
   if (video.thumbnail_storage_path) {
     signedVideo(video.thumbnail_storage_path).then(url => {
       const image = document.createElement("img");
       image.className = "video-thumbnail";
       image.src = url;
-      image.alt = video.title || "A special memory";
+      image.alt = "Video preview";
       image.loading = "lazy";
       previewButton.prepend(image);
     }).catch(error => {
@@ -148,10 +148,6 @@ function createVideoCard(video) {
   playIcon.className = "video-play-icon";
   playIcon.textContent = "▶";
   previewButton.appendChild(playIcon);
-
-  const title = document.createElement("p");
-  title.className = "video-card-title";
-  title.textContent = video.title || "A Special Moment";
 
   const player = document.createElement("video");
   player.className = "memory-video";
@@ -185,7 +181,7 @@ function createVideoCard(video) {
     }
   });
 
-  card.append(previewButton, title, message, player);
+  card.append(previewButton, message, player);
   return card;
 }
 
@@ -193,16 +189,16 @@ async function loadVideos() {
   const holder = $("videosGrid");
   if (!holder) return;
 
-  holder.innerHTML = '<div class="loading">Loading our memories…</div>';
+  holder.innerHTML = '<div class="loading">Loading our videos…</div>';
 
   const { data, error } = await db
     .from("album_videos")
-    .select("id,storage_path,thumbnail_storage_path,title,description,created_at")
+    .select("id,storage_path,thumbnail_storage_path,created_at")
     .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Videos loading error:", error);
-    holder.innerHTML = '<p class="error">Could not load our memories.</p>';
+    holder.innerHTML = '<p class="error">Could not load our videos.</p>';
     return;
   }
 
@@ -212,8 +208,70 @@ async function loadVideos() {
     return;
   }
 
-  data.forEach(video => holder.appendChild(createVideoCard(video)));
+  // One virtual album for every video, independent from photo albums.
+  const album = document.createElement("button");
+  album.type = "button";
+  album.className = "album-card video-album-card";
+  album.setAttribute("aria-label", "Open the video album");
+
+  const cover = document.createElement("div");
+  cover.className = "album-cover video-album-cover";
+  const firstWithThumbnail = data.find(video => video.thumbnail_storage_path);
+  if (firstWithThumbnail) {
+    try {
+      const coverUrl = await signedVideo(firstWithThumbnail.thumbnail_storage_path);
+      const image = document.createElement("img");
+      image.src = coverUrl;
+      image.alt = "Our video album cover";
+      image.loading = "lazy";
+      cover.appendChild(image);
+    } catch (err) {
+      console.warn("Video album cover unavailable:", err);
+    }
+  }
+  const coverIcon = document.createElement("span");
+  coverIcon.className = "video-album-play";
+  coverIcon.textContent = "▶";
+  cover.appendChild(coverIcon);
+
+  const info = document.createElement("div");
+  info.className = "album-info";
+  const albumTitle = document.createElement("h3");
+  albumTitle.textContent = "Our Videos ♡";
+  const count = document.createElement("p");
+  count.textContent = `${data.length} ${data.length === 1 ? "video" : "videos"}`;
+  info.append(albumTitle, count);
+  album.append(cover, info);
+  album.addEventListener("click", () => {
+    const modal = $("videoAlbumModal");
+    const grid = $("videoAlbumGrid");
+    grid.innerHTML = "";
+    data.forEach(video => grid.appendChild(createVideoCard(video)));
+    modal.classList.add("visible");
+    document.body.classList.add("modal-open");
+  });
+  holder.appendChild(album);
 }
+
+function closeVideoAlbum() {
+  const modal = $("videoAlbumModal");
+  if (!modal) return;
+  modal.classList.remove("visible");
+  document.body.classList.remove("modal-open");
+  $("videoAlbumGrid").querySelectorAll("video").forEach(video => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  });
+}
+
+$("closeVideoAlbum")?.addEventListener("click", closeVideoAlbum);
+$("videoAlbumModal")?.addEventListener("click", event => {
+  if (event.target === $("videoAlbumModal")) closeVideoAlbum();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeVideoAlbum();
+});
 
   let globalPlaylist = [];
 let currentTrackIndex = 0;

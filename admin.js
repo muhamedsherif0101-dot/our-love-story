@@ -489,7 +489,7 @@ function editAlbum(a) {
 
     try {
       const { data, error } = await db.from("album_videos")
-        .select("id,storage_path,title,thumbnail_storage_path")
+        .select("id,storage_path,thumbnail_storage_path")
         .is("thumbnail_storage_path", null)
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -503,7 +503,7 @@ function editAlbum(a) {
       let done = 0;
       let failed = 0;
       for (const video of data) {
-        status.textContent = `Creating previews: ${done + failed + 1} of ${data.length} — ${video.title || "Video"}`;
+        status.textContent = `Creating previews: ${done + failed + 1} of ${data.length}`;
         let thumbnailPath = `videos/thumbnails/${video.id}.jpg`;
         try {
           const signedUrl = await (async () => {
@@ -525,7 +525,7 @@ function editAlbum(a) {
           if (updateError) throw updateError;
           done++;
         } catch (err) {
-          console.error(`Thumbnail generation failed for ${video.title}:`, err);
+          console.error("Thumbnail generation failed:", err);
           failed++;
         }
       }
@@ -573,7 +573,7 @@ function editAlbum(a) {
           if (signedError) throw signedError;
           return signed.signedUrl;
         })(); } catch (_) { image.alt = "Preview unavailable"; }
-        image.alt = video.title || "Video preview";
+        image.alt = "Video preview";
         row.appendChild(image);
       } else {
         const missing = document.createElement("div");
@@ -584,11 +584,9 @@ function editAlbum(a) {
 
       const info = document.createElement("div");
       info.className = "admin-video-info";
-      const title = document.createElement("strong");
-      title.textContent = video.title || "A Special Moment";
       const details = document.createElement("p");
-      details.textContent = video.thumbnail_storage_path ? "In the shared video gallery" : "Preview image not created yet";
-      info.append(title, details);
+      details.textContent = video.thumbnail_storage_path ? "In the video album" : "Preview image not created yet";
+      info.append(details);
       if (video.description) {
         const desc = document.createElement("p");
         desc.textContent = video.description;
@@ -605,7 +603,7 @@ function editAlbum(a) {
   }
 
   async function deleteVideo(video) {
-    if (!confirm(`Delete "${video.title}"? This cannot be undone.`)) return;
+    if (!confirm("Delete this video? This cannot be undone.")) return;
     try {
       const paths = [video.storage_path];
       if (video.thumbnail_storage_path) paths.push(video.thumbnail_storage_path);

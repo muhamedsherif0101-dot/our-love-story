@@ -666,3 +666,25 @@ html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);
   .admin-video-info { flex-basis:calc(100% - 100px); }
   .admin-video-row .danger-btn { margin-left:auto; }
 }
+
+
+/* Single video album tile + its contents */
+.videos-section { padding-top: clamp(34px, 6vw, 70px); padding-bottom: clamp(45px, 7vw, 80px); }
+.video-album-card { width: min(100%, 340px); justify-self: center; text-align: left; font: inherit; }
+.video-album-cover { position: relative; height: 210px; }
+.video-album-cover img { width: 100%; height: 100%; object-fit: cover; }
+.video-album-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 54px; height: 54px; padding-left: 4px; border-radius: 50%; border: 1px solid #ffffffa0; color: #fff; background: #100d13b8; backdrop-filter: blur(8px); }
+.video-album-modal-card { max-width: 1050px; }
+.video-album-modal-card h2 { margin: 10px 0 24px; }
+.video-album-grid { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.video-album-grid .video-card { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.video-album-grid .video-thumb-button { aspect-ratio: 16 / 10; }
+.video-album-grid .video-message { margin: 5px 0; }
+@media (max-width: 760px) {
+  .video-album-cover { height: 190px; }
+  .video-album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .video-album-modal-card { padding: 42px 14px 20px; }
+}
+@media (max-width: 380px) {
+  .video-album-grid { gap: 8px; }
+}
