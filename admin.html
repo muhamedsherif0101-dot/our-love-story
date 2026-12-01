@@ -100,13 +100,14 @@
 
     <section class="admin-panel video-admin-panel">
       <div class="panel-heading"><div><span class="section-kicker">KEEP THE MOMENT MOVING</span><h2>Our Videos</h2></div><span class="pill">Video Studio</span></div>
-      <p class="arabic muted" dir="rtl">كل الفيديوهات هتظهر في معرض واحد. اختار فيديو واحد أو مجموعة فيديوهات مرة واحدة ❤️</p>
+      <p class="arabic muted" dir="rtl">اختار فيديو واحد أو مجموعة، وحدد بداية ونهاية كل فيديو لو حابب تقص مدته قبل الرفع ❤️</p>
       <form id="videoForm" class="stack">
         <label>Choose videos (MP4 / MOV / M4V)
           <input id="videoFile" type="file" accept="video/*,.mp4,.mov,.m4v" multiple required>
         </label>
         <label>Shared description (optional)<textarea id="videoDescription" rows="3" dir="rtl" placeholder="وصف مشترك للفيديوهات المختارة..."></textarea></label>
         <div id="videoPreview" class="video-preview"></div>
+        <p class="hint">قص المدة بيتم قبل الرفع. لو سيبت البداية 0 والنهاية مدة الفيديو، هيرتفع كاملًا. يتطلب القص دعم المتصفح لتسجيل الفيديو.</p>
         <button class="primary-btn" type="submit" id="saveVideoBtn">Upload selected videos</button>
         <p id="videoMessage" class="message" role="status"></p>
       </form>

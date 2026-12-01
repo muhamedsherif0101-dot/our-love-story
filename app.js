@@ -122,66 +122,39 @@ async function signedVideo(path) {
 function createVideoCard(video) {
   const card = document.createElement("article");
   card.className = "video-card";
-
   const previewButton = document.createElement("button");
   previewButton.type = "button";
   previewButton.className = "video-thumb-button";
   previewButton.setAttribute("aria-label", "Play memory video");
-
   if (video.thumbnail_storage_path) {
     signedVideo(video.thumbnail_storage_path).then(url => {
       const image = document.createElement("img");
-      image.className = "video-thumbnail";
-      image.src = url;
-      image.alt = "Video preview";
-      image.loading = "lazy";
+      image.className = "video-thumbnail"; image.src = url; image.alt = "Video preview"; image.loading = "lazy";
+      image.onerror = () => { image.remove(); previewButton.classList.add("video-thumb-fallback"); };
       previewButton.prepend(image);
-    }).catch(error => {
-      console.error("Video thumbnail error:", error);
-      previewButton.classList.add("video-thumb-fallback");
-    });
-  } else {
-    previewButton.classList.add("video-thumb-fallback");
-  }
-
-  const playIcon = document.createElement("span");
-  playIcon.className = "video-play-icon";
-  playIcon.textContent = "▶";
+    }).catch(error => { console.error("Video thumbnail error:", error); previewButton.classList.add("video-thumb-fallback"); });
+  } else previewButton.classList.add("video-thumb-fallback");
+  const playIcon = document.createElement("span"); playIcon.className = "video-play-icon"; playIcon.textContent = "▶";
   previewButton.appendChild(playIcon);
-
-  const player = document.createElement("video");
-  player.className = "memory-video";
-  player.controls = true;
-  player.preload = "metadata";
-  player.playsInline = true;
-  player.hidden = true;
-  if (video.thumbnail_storage_path) {
-    signedVideo(video.thumbnail_storage_path).then(url => { player.poster = url; }).catch(() => {});
-  }
-
-  const message = document.createElement("p");
-  message.className = "video-message";
-
   previewButton.addEventListener("click", async () => {
     previewButton.disabled = true;
-    previewButton.classList.add("is-loading");
     try {
       const url = await signedVideo(video.storage_path);
-      player.src = url;
-      player.hidden = false;
-      previewButton.hidden = true;
+      const modal = $("videoPlayerModal");
+      const player = $("activeMemoryVideo");
+      player.pause(); player.src = url;
+      if (video.thumbnail_storage_path) {
+        try { player.poster = await signedVideo(video.thumbnail_storage_path); } catch (_) { player.removeAttribute("poster"); }
+      } else player.removeAttribute("poster");
+      modal.classList.add("visible");
       player.load();
-      const playResult = player.play();
-      if (playResult && typeof playResult.catch === "function") playResult.catch(() => {});
-    } catch (error) {
-      console.error("Video loading error:", error);
-      previewButton.disabled = false;
-      previewButton.classList.remove("is-loading");
-      message.textContent = "Could not load this video. Please try again.";
-    }
+      document.body.classList.add("modal-open");
+      const playPromise = player.play();
+      if (playPromise && playPromise.catch) playPromise.catch(() => {});
+    } catch (error) { console.error("Video loading error:", error); alert("Could not load this video. Please try again."); }
+    finally { previewButton.disabled = false; }
   });
-
-  card.append(previewButton, message, player);
+  card.appendChild(previewButton);
   return card;
 }
 
@@ -263,14 +236,24 @@ function closeVideoAlbum() {
     video.removeAttribute("src");
     video.load();
   });
+  if (!$("videoPlayerModal")?.classList.contains("visible")) document.body.classList.remove("modal-open");
 }
 
 $("closeVideoAlbum")?.addEventListener("click", closeVideoAlbum);
 $("videoAlbumModal")?.addEventListener("click", event => {
   if (event.target === $("videoAlbumModal")) closeVideoAlbum();
 });
+function closeVideoPlayer() {
+  const modal = $("videoPlayerModal");
+  const player = $("activeMemoryVideo");
+  if (player) { player.pause(); player.removeAttribute("src"); player.removeAttribute("poster"); player.load(); }
+  modal?.classList.remove("visible");
+  if (!$("videoAlbumModal")?.classList.contains("visible")) document.body.classList.remove("modal-open");
+}
+$("closeVideoPlayer")?.addEventListener("click", closeVideoPlayer);
+$("videoPlayerModal")?.addEventListener("click", event => { if (event.target === $("videoPlayerModal")) closeVideoPlayer(); });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeVideoAlbum();
+  if (event.key === "Escape") { closeVideoPlayer(); closeVideoAlbum(); }
 });
 
   let globalPlaylist = [];

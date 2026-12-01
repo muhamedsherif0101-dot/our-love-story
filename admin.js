@@ -335,39 +335,53 @@ function editAlbum(a) {
       objectUrl = URL.createObjectURL(source);
       sourceUrl = objectUrl;
     }
-
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
     if (isRemote) video.crossOrigin = "anonymous";
-
     try {
       const metadataReady = waitForMediaEvent(video, "loadedmetadata", "Could not read this video's metadata. The format may not be supported by this browser.");
       video.src = sourceUrl;
       video.load();
       await metadataReady;
       const duration = Number.isFinite(video.duration) ? video.duration : 0;
-      const seekTo = duration > 1 ? Math.min(Math.max(duration * 0.12, 0.5), 2.5) : 0;
-      if (seekTo > 0) {
-        const seekReady = waitForMediaEvent(video, "seeked", "Could not capture a frame from this video.");
-        video.currentTime = seekTo;
-        await seekReady;
-      } else if (video.readyState < 2) {
-        await waitForMediaEvent(video, "loadeddata", "Could not read a frame from this video.");
+      if (!duration || !video.videoWidth) throw new Error("This video has no readable frames.");
+      const candidates = [...new Set([duration * .12, duration * .28, duration * .48, duration * .68].map(t => Math.min(Math.max(t, .15), Math.max(.15, duration - .15))))];
+      let lastError;
+      for (const seekTo of candidates) {
+        try {
+          if (Math.abs(video.currentTime - seekTo) > .05) {
+            const seekReady = waitForMediaEvent(video, "seeked", "Could not seek to a preview frame.");
+            video.currentTime = seekTo;
+            await seekReady;
+          } else if (video.readyState < 2) {
+            await waitForMediaEvent(video, "loadeddata", "Could not read a frame from this video.");
+          }
+          if (video.requestVideoFrameCallback) await new Promise(resolve => video.requestVideoFrameCallback(() => resolve()));
+          await new Promise(resolve => setTimeout(resolve, 120));
+          const width = video.videoWidth, height = video.videoHeight;
+          const scale = Math.min(1, 720 / Math.max(width, height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let total = 0, bright = 0;
+          for (let i = 0; i < pixels.length; i += 16) {
+            const lum = (pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722);
+            total += lum;
+            if (lum > 24) bright++;
+          }
+          const samples = Math.ceil(pixels.length / 16);
+          if ((total / samples) < 9 || (bright / samples) < .012) throw new Error("This frame is too dark; trying another moment.");
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .86));
+          if (!blob) throw new Error("Could not create the preview image.");
+          return blob;
+        } catch (err) { lastError = err; }
       }
-
-      const width = video.videoWidth || 640;
-      const height = video.videoHeight || 360;
-      const scale = Math.min(1, 640 / Math.max(width, height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      const context = canvas.getContext("2d");
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
-      if (!blob) throw new Error("Could not create the preview image.");
-      return blob;
+      throw lastError || new Error("No clear preview frame could be created.");
     } finally {
       video.removeAttribute("src");
       video.load();
@@ -380,30 +394,95 @@ function editAlbum(a) {
     videoPreviewUrls = [];
   }
 
+  const selectedVideoSettings = new Map();
   $("videoFile").addEventListener("change", () => {
     const files = Array.from($("videoFile").files || []);
     const holder = $("videoPreview");
     holder.innerHTML = "";
     clearVideoPreviewUrls();
+    selectedVideoSettings.clear();
     if (!files.length) return;
-
     const list = document.createElement("div");
     list.className = "selected-video-grid";
-    files.forEach(file => {
+    files.forEach((file, index) => {
       const item = document.createElement("div");
-      item.className = "selected-video-item";
-      const name = document.createElement("strong");
-      name.textContent = file.name;
-      const size = document.createElement("span");
-      size.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-      item.append(name, size);
+      item.className = "selected-video-item selected-video-editor";
+      const name = document.createElement("strong"); name.textContent = file.name;
+      const size = document.createElement("span"); size.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+      const url = URL.createObjectURL(file); videoPreviewUrls.push(url);
+      const preview = document.createElement("video");
+      preview.src = url; preview.controls = true; preview.playsInline = true; preview.preload = "metadata";
+      const fields = document.createElement("div"); fields.className = "video-trim-fields";
+      const startLabel = document.createElement("label"); startLabel.textContent = "Start (seconds)";
+      const startInput = document.createElement("input"); startInput.type = "number"; startInput.min = "0"; startInput.step = ".1"; startInput.value = "0";
+      const endLabel = document.createElement("label"); endLabel.textContent = "End (seconds)";
+      const endInput = document.createElement("input"); endInput.type = "number"; endInput.min = "0"; endInput.step = ".1"; endInput.placeholder = "Video duration";
+      const durationText = document.createElement("small"); durationText.textContent = "Reading duration…";
+      preview.addEventListener("loadedmetadata", () => {
+        const duration = Number.isFinite(preview.duration) ? preview.duration : 0;
+        endInput.max = String(duration); endInput.value = duration.toFixed(1);
+        durationText.textContent = `Total duration: ${duration.toFixed(1)} seconds`;
+        selectedVideoSettings.set(index, { start: 0, end: duration, duration });
+      });
+      const update = () => {
+        const old = selectedVideoSettings.get(index) || { duration: preview.duration || 0 };
+        selectedVideoSettings.set(index, { ...old, start: Number(startInput.value || 0), end: Number(endInput.value || old.duration || 0) });
+      };
+      startInput.addEventListener("change", update); endInput.addEventListener("change", update);
+      startLabel.appendChild(startInput); endLabel.appendChild(endInput); fields.append(startLabel, endLabel);
+      item.append(name, size, preview, fields, durationText);
       list.appendChild(item);
     });
-    const count = document.createElement("p");
-    count.className = "selection-count";
-    count.textContent = `${files.length} video${files.length === 1 ? "" : "s"} selected`;
+    const count = document.createElement("p"); count.className = "selection-count";
+    count.textContent = `${files.length} video${files.length === 1 ? "" : "s"} selected — set a start and end time for each video`;
     holder.append(count, list);
   });
+
+  async function trimVideoFile(file, start, end) {
+    const probeUrl = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.src = probeUrl; video.preload = "auto"; video.playsInline = true;
+    video.muted = false;
+    try {
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve; video.onerror = () => reject(new Error(`Could not read ${file.name} for trimming.`));
+      });
+      const duration = video.duration;
+      if (!(start >= 0 && end > start && end <= duration + .2)) throw new Error(`Invalid trim range for ${file.name}.`);
+      const capture = video.captureStream || video.mozCaptureStream;
+      if (!capture || !window.MediaRecorder) throw new Error("This browser cannot trim video in-page. Try a recent Chrome or Safari browser, or upload the full video.");
+      const stream = capture.call(video);
+      const mimeCandidates = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+      const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("This browser does not support video trimming. You can still upload the original video.");
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const completed = new Promise((resolve, reject) => {
+        recorder.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
+        recorder.onerror = () => reject(new Error("Video trimming failed during recording."));
+        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
+      });
+      if (start > 0.05) {
+        await new Promise((resolve, reject) => {
+          video.onseeked = resolve; video.onerror = () => reject(new Error("Could not seek to the selected start time.")); video.currentTime = start;
+        });
+      }
+      recorder.start(250);
+      await video.play();
+      await new Promise(resolve => {
+        const check = () => { if (video.currentTime >= end || video.ended) { video.pause(); if (recorder.state !== "inactive") recorder.stop(); resolve(); } };
+        video.addEventListener("timeupdate", check);
+        video.addEventListener("ended", check, { once: true });
+        check();
+      });
+      const blob = await completed;
+      stream.getTracks().forEach(track => track.stop());
+      if (!blob.size) throw new Error("The trimmed video is empty. Try a different range.");
+      return blob;
+    } finally {
+      video.pause(); video.src = ""; URL.revokeObjectURL(probeUrl);
+    }
+  }
 
   async function uploadPhoto(file, albumId, index) {
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
@@ -430,54 +509,32 @@ function editAlbum(a) {
 
   async function uploadVideo(file, index, total) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
-    if (!file.type.startsWith("video/") && !["mp4", "mov", "m4v"].includes(ext)) {
-      throw new Error(`${file.name}: Please choose an MP4, MOV, or M4V video.`);
+    if (!file.type.startsWith("video/") && !["mp4", "mov", "m4v", "webm"].includes(ext)) throw new Error(`${file.name}: Please choose a video file.`);
+    const settings = selectedVideoSettings.get(index);
+    let uploadFile = file;
+    if (settings && settings.duration && (settings.start > .05 || settings.end < settings.duration - .15)) {
+      uploadFile = await trimVideoFile(file, settings.start, settings.end);
     }
-
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const outputExt = uploadFile.type.includes("webm") ? "webm" : uploadFile.type.includes("quicktime") ? "mov" : "mp4";
+    const safeName = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-");
     const unique = `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
-    const path = `videos/${unique}-${safeName}`;
-    const contentType = file.type || (ext === "mov" ? "video/quicktime" : "video/mp4");
-
+    const path = `videos/${unique}-${safeName}.${outputExt}`;
+    const contentType = uploadFile.type || (outputExt === "mov" ? "video/quicktime" : outputExt === "webm" ? "video/webm" : "video/mp4");
     let thumbnailPath = null;
     try {
-      const thumbnailBlob = await makeVideoThumbnail(file);
+      const thumbnailBlob = await makeVideoThumbnail(uploadFile);
       thumbnailPath = `videos/thumbnails/${unique}.jpg`;
-      const { error: thumbError } = await db.storage.from(VIDEO_BUCKET).upload(thumbnailPath, thumbnailBlob, {
-        upsert: false,
-        contentType: "image/jpeg",
-        cacheControl: "31536000"
-      });
+      const { error: thumbError } = await db.storage.from(VIDEO_BUCKET).upload(thumbnailPath, thumbnailBlob, { upsert: false, contentType: "image/jpeg", cacheControl: "31536000" });
       if (thumbError) throw thumbError;
-    } catch (thumbError) {
-      console.warn(`Preview could not be created for ${file.name}:`, thumbError);
-      thumbnailPath = null;
-    }
-
-    const { error: uploadError } = await db.storage.from(VIDEO_BUCKET).upload(path, file, {
-      upsert: false,
-      contentType,
-      cacheControl: "3600"
-    });
-    if (uploadError) {
-      if (thumbnailPath) await db.storage.from(VIDEO_BUCKET).remove([thumbnailPath]);
-      throw uploadError;
-    }
-
-    const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+    } catch (thumbError) { console.warn(`Preview could not be created for ${file.name}:`, thumbError); thumbnailPath = null; }
+    const { error: uploadError } = await db.storage.from(VIDEO_BUCKET).upload(path, uploadFile, { upsert: false, contentType, cacheControl: "3600" });
+    if (uploadError) { if (thumbnailPath) await db.storage.from(VIDEO_BUCKET).remove([thumbnailPath]); throw uploadError; }
     const { error: saveError } = await db.from("album_videos").insert({
-      album_id: null,
-      storage_path: path,
-      thumbnail_storage_path: thumbnailPath,
-      title: baseName || `Memory ${index + 1}`,
-      description: $("videoDescription").value.trim() || null,
-      show_in_section: true
+      album_id: null, storage_path: path, thumbnail_storage_path: thumbnailPath,
+      title: file.name.replace(/\.[^.]+$/, "") || `Memory ${index + 1}`,
+      description: $("videoDescription").value.trim() || null, show_in_section: true
     });
-
-    if (saveError) {
-      await db.storage.from(VIDEO_BUCKET).remove([path, ...(thumbnailPath ? [thumbnailPath] : [])]);
-      throw saveError;
-    }
+    if (saveError) { await db.storage.from(VIDEO_BUCKET).remove([path, ...(thumbnailPath ? [thumbnailPath] : [])]); throw saveError; }
   }
 
   async function createMissingVideoThumbnails() {
@@ -799,6 +856,7 @@ function editAlbum(a) {
       $("videoForm").reset();
       $("videoPreview").innerHTML = "";
       clearVideoPreviewUrls();
+      selectedVideoSettings.clear();
     }
     await loadAdminVideos();
     btn.disabled = false;
