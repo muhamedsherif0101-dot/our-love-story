@@ -412,25 +412,43 @@ function editAlbum(a) {
       const url = URL.createObjectURL(file); videoPreviewUrls.push(url);
       const preview = document.createElement("video");
       preview.src = url; preview.controls = true; preview.playsInline = true; preview.preload = "metadata";
-      const fields = document.createElement("div"); fields.className = "video-trim-fields";
-      const startLabel = document.createElement("label"); startLabel.textContent = "Start (seconds)";
-      const startInput = document.createElement("input"); startInput.type = "number"; startInput.min = "0"; startInput.step = ".1"; startInput.value = "0";
-      const endLabel = document.createElement("label"); endLabel.textContent = "End (seconds)";
-      const endInput = document.createElement("input"); endInput.type = "number"; endInput.min = "0"; endInput.step = ".1"; endInput.placeholder = "Video duration";
+      const trimBox = document.createElement("div"); trimBox.className = "iphone-trim";
+      const trimHeading = document.createElement("div"); trimHeading.className = "iphone-trim-heading";
+      const rangeLabels = document.createElement("div"); rangeLabels.className = "iphone-trim-times";
+      const startTime = document.createElement("span"); startTime.textContent = "00:00";
+      const endTime = document.createElement("span"); endTime.textContent = "--:--";
+      rangeLabels.append(startTime, endTime);
+      const track = document.createElement("div"); track.className = "iphone-trim-track";
+      const selected = document.createElement("div"); selected.className = "iphone-trim-selected";
+      const startInput = document.createElement("input"); startInput.type = "range"; startInput.min = "0"; startInput.max = "100"; startInput.step = ".1"; startInput.value = "0"; startInput.setAttribute("aria-label", "Trim start");
+      const endInput = document.createElement("input"); endInput.type = "range"; endInput.min = "0"; endInput.max = "100"; endInput.step = ".1"; endInput.value = "100"; endInput.setAttribute("aria-label", "Trim end");
+      startInput.className = "iphone-trim-range trim-start"; endInput.className = "iphone-trim-range trim-end";
+      track.append(selected, startInput, endInput);
       const durationText = document.createElement("small"); durationText.textContent = "Reading duration…";
-      preview.addEventListener("loadedmetadata", () => {
-        const duration = Number.isFinite(preview.duration) ? preview.duration : 0;
-        endInput.max = String(duration); endInput.value = duration.toFixed(1);
-        durationText.textContent = `Total duration: ${duration.toFixed(1)} seconds`;
-        selectedVideoSettings.set(index, { start: 0, end: duration, duration });
-      });
-      const update = () => {
-        const old = selectedVideoSettings.get(index) || { duration: preview.duration || 0 };
-        selectedVideoSettings.set(index, { ...old, start: Number(startInput.value || 0), end: Number(endInput.value || old.duration || 0) });
+      const formatTime = value => { const n = Math.max(0, Math.floor(value || 0)); return `${String(Math.floor(n / 60)).padStart(2,"0")}:${String(n % 60).padStart(2,"0")}`; };
+      let duration = 0;
+      const updateRange = (which) => {
+        if (!duration) return;
+        let a = Number(startInput.value), b = Number(endInput.value);
+        if (which === "start" && a >= b) { a = Math.max(0, b - 1); startInput.value = a; }
+        if (which === "end" && b <= a) { b = Math.min(100, a + 1); endInput.value = b; }
+        const start = duration * a / 100, end = duration * b / 100;
+        selected.style.left = `${a}%`; selected.style.width = `${b-a}%`;
+        startTime.textContent = formatTime(start); endTime.textContent = formatTime(end);
+        selectedVideoSettings.set(index, { start, end, duration });
       };
-      startInput.addEventListener("change", update); endInput.addEventListener("change", update);
-      startLabel.appendChild(startInput); endLabel.appendChild(endInput); fields.append(startLabel, endLabel);
-      item.append(name, size, preview, fields, durationText);
+      preview.addEventListener("loadedmetadata", () => {
+        duration = Number.isFinite(preview.duration) ? preview.duration : 0;
+        startInput.max = endInput.max = "100";
+        startInput.value = "0"; endInput.value = "100";
+        durationText.textContent = `Full video: ${formatTime(duration)}`;
+        updateRange("end");
+      });
+      startInput.addEventListener("input", () => updateRange("start"));
+      endInput.addEventListener("input", () => updateRange("end"));
+      trimHeading.innerHTML = '<span>TRIM CLIP</span><span>Drag the handles</span>';
+      trimBox.append(trimHeading, rangeLabels, track, durationText);
+      item.append(name, size, preview, trimBox);
       list.appendChild(item);
     });
     const count = document.createElement("p"); count.className = "selection-count";
@@ -556,66 +574,6 @@ function editAlbum(a) {
     if (saveError) { await db.storage.from(VIDEO_BUCKET).remove([path, ...(thumbnailPath ? [thumbnailPath] : [])]); throw saveError; }
   }
 
-  async function createMissingVideoThumbnails() {
-    const button = $("generateVideoThumbsBtn");
-    const status = $("thumbnailMessage");
-    button.disabled = true;
-    status.className = "message";
-    status.textContent = "Preparing the existing videos... Keep this page open.";
-
-    try {
-      const { data, error } = await db.from("album_videos")
-        .select("id,storage_path,thumbnail_storage_path")
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-
-      if (!data || !data.length) {
-        status.textContent = "No videos were found.";
-        status.className = "message success";
-        return;
-      }
-
-      let done = 0;
-      let failed = 0;
-      for (const video of data) {
-        status.textContent = `Creating previews: ${done + failed + 1} of ${data.length}`;
-        let thumbnailPath = `videos/thumbnails/${video.id}.jpg`;
-        try {
-          const signedUrl = await (async () => {
-            const { data: signed, error: signedError } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(video.storage_path, 300);
-            if (signedError) throw signedError;
-            return signed.signedUrl;
-          })();
-          const thumbnailBlob = await makeVideoThumbnail(signedUrl, true);
-          const { error: uploadError } = await db.storage.from(VIDEO_BUCKET).upload(thumbnailPath, thumbnailBlob, {
-            upsert: true,
-            contentType: "image/jpeg",
-            cacheControl: "31536000"
-          });
-          if (uploadError) throw uploadError;
-
-          const { error: updateError } = await db.from("album_videos")
-            .update({ thumbnail_storage_path: thumbnailPath })
-            .eq("id", video.id);
-          if (updateError) throw updateError;
-          done++;
-        } catch (err) {
-          console.error("Thumbnail generation failed:", err);
-          failed++;
-        }
-      }
-
-      status.textContent = `Finished: ${done} preview(s) created${failed ? `, ${failed} could not be processed` : ""}.`;
-      status.className = failed ? "message error" : "message success";
-      await loadAdminVideos();
-    } catch (err) {
-      console.error(err);
-      status.textContent = err.message || "Could not create video previews.";
-      status.className = "message error";
-    } finally {
-      button.disabled = false;
-    }
-  }
 
   async function loadAdminVideos() {
     const holder = $("adminVideos");
@@ -880,7 +838,6 @@ function editAlbum(a) {
     btn.disabled = false;
   });
 
-  $("generateVideoThumbsBtn").addEventListener("click", createMissingVideoThumbnails);
 
   $("albumForm").addEventListener("submit", async e => {
     e.preventDefault();

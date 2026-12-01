@@ -107,17 +107,12 @@
         </label>
         <label>Shared description (optional)<textarea id="videoDescription" rows="3" dir="rtl" placeholder="وصف مشترك للفيديوهات المختارة..."></textarea></label>
         <div id="videoPreview" class="video-preview"></div>
-        <p class="hint">قص المدة بيتم قبل الرفع. لو سيبت البداية 0 والنهاية مدة الفيديو، هيرتفع كاملًا. يتطلب القص دعم المتصفح لتسجيل الفيديو.</p>
+        <p class="hint">اسحب مقبضي التحديد من طرفي الشريط لتحديد بداية ونهاية المقطع، مثل محرر الصور في iPhone. اتركهما عند البداية والنهاية لرفع الفيديو كاملًا.</p>
         <button class="primary-btn" type="submit" id="saveVideoBtn">Upload selected videos</button>
         <p id="videoMessage" class="message" role="status"></p>
       </form>
       <div class="admin-sublist">
-        <div class="video-tools-heading">
-          <h3>Uploaded videos</h3>
-          <button class="secondary-btn" type="button" id="generateVideoThumbsBtn">Refresh video previews</button>
-        </div>
-        <p class="hint">Refresh preview images for existing videos, including previews that are black or incorrect. Original video files are not re-uploaded.</p>
-        <p id="thumbnailMessage" class="message" role="status"></p>
+        <div class="video-tools-heading"><h3>Uploaded videos</h3></div>
         <div id="adminVideos"><p>Loading videos...</p></div>
       </div>
     </section>
