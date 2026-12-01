@@ -394,159 +394,37 @@ function editAlbum(a) {
     videoPreviewUrls = [];
   }
 
-  const selectedVideoSettings = new Map();
   $("videoFile").addEventListener("change", () => {
     const files = Array.from($("videoFile").files || []);
     const holder = $("videoPreview");
     holder.innerHTML = "";
     clearVideoPreviewUrls();
-    selectedVideoSettings.clear();
     if (!files.length) return;
+
     const list = document.createElement("div");
     list.className = "selected-video-grid";
-    files.forEach((file, index) => {
+    files.forEach(file => {
       const item = document.createElement("div");
       item.className = "selected-video-item selected-video-editor";
-      const name = document.createElement("strong"); name.textContent = file.name;
-      const size = document.createElement("span"); size.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-      const url = URL.createObjectURL(file); videoPreviewUrls.push(url);
+      const name = document.createElement("strong");
+      name.textContent = file.name;
+      const size = document.createElement("span");
+      size.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+      const url = URL.createObjectURL(file);
+      videoPreviewUrls.push(url);
       const preview = document.createElement("video");
-      preview.src = url; preview.controls = true; preview.playsInline = true; preview.preload = "metadata";
-      const trimBox = document.createElement("div"); trimBox.className = "iphone-trim";
-      const trimHeading = document.createElement("div"); trimHeading.className = "iphone-trim-heading";
-      const rangeLabels = document.createElement("div"); rangeLabels.className = "iphone-trim-times";
-      const startTime = document.createElement("span"); startTime.textContent = "00:00";
-      const endTime = document.createElement("span"); endTime.textContent = "--:--";
-      rangeLabels.append(startTime, endTime);
-      const track = document.createElement("div"); track.className = "iphone-trim-track";
-      const selected = document.createElement("div"); selected.className = "iphone-trim-selected";
-      const startHandle = document.createElement("button"); startHandle.type = "button"; startHandle.className = "iphone-trim-handle trim-start"; startHandle.setAttribute("aria-label", "Drag to set video start"); startHandle.title = "Video start";
-      const endHandle = document.createElement("button"); endHandle.type = "button"; endHandle.className = "iphone-trim-handle trim-end"; endHandle.setAttribute("aria-label", "Drag to set video end"); endHandle.title = "Video end";
-      track.append(selected, startHandle, endHandle);
-      const durationText = document.createElement("small"); durationText.textContent = "Reading duration…";
-      const formatTime = value => { const n = Math.max(0, Math.floor(value || 0)); return `${String(Math.floor(n / 60)).padStart(2,"0")}:${String(n % 60).padStart(2,"0")}`; };
-      let duration = 0, startPercent = 0, endPercent = 100;
-      const updateRange = () => {
-        if (!duration) return;
-        const start = duration * startPercent / 100, end = duration * endPercent / 100;
-        selected.style.left = `${startPercent}%`; selected.style.width = `${endPercent-startPercent}%`;
-        startHandle.style.left = `${startPercent}%`; endHandle.style.left = `${endPercent}%`;
-        startTime.textContent = formatTime(start); endTime.textContent = formatTime(end);
-        selectedVideoSettings.set(index, { start, end, duration });
-      };
-      const bindDrag = (handle, which) => {
-        let dragging = false;
-        const moveTo = clientX => {
-          const rect = track.getBoundingClientRect();
-          if (!rect.width) return;
-          const value = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-          const minGap = Math.min(1, 100 / Math.max(duration, 1));
-          if (which === "start") startPercent = Math.min(value, endPercent - minGap);
-          else endPercent = Math.max(value, startPercent + minGap);
-          startPercent = Math.max(0, startPercent); endPercent = Math.min(100, endPercent);
-          updateRange();
-        };
-        handle.addEventListener("pointerdown", event => {
-          if (!duration) return;
-          event.preventDefault(); dragging = true;
-          try { handle.setPointerCapture(event.pointerId); } catch (_) {}
-          moveTo(event.clientX);
-        });
-        handle.addEventListener("pointermove", event => { if (dragging) { event.preventDefault(); moveTo(event.clientX); } });
-        const stop = () => { dragging = false; };
-        handle.addEventListener("pointerup", stop);
-        handle.addEventListener("pointercancel", stop);
-        handle.addEventListener("lostpointercapture", stop);
-        handle.addEventListener("keydown", event => {
-          if (!duration || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const delta = event.shiftKey ? 5 : 1;
-          if (which === "start") startPercent = event.key === "Home" ? 0 : event.key === "End" ? endPercent - 1 : Math.max(0, Math.min(endPercent - 1, startPercent + (event.key === "ArrowRight" ? delta : -delta)));
-          else endPercent = event.key === "End" ? 100 : event.key === "Home" ? startPercent + 1 : Math.max(startPercent + 1, Math.min(100, endPercent + (event.key === "ArrowRight" ? delta : -delta)));
-          updateRange();
-        });
-      };
-      bindDrag(startHandle, "start"); bindDrag(endHandle, "end");
-      preview.addEventListener("loadedmetadata", () => {
-        duration = Number.isFinite(preview.duration) ? preview.duration : 0;
-        startPercent = 0; endPercent = 100;
-        durationText.textContent = `Full video: ${formatTime(duration)} — drag either handle`;
-        updateRange();
-      });
-      trimHeading.innerHTML = '<span>TRIM CLIP</span><span>Drag the handles</span>';
-      trimBox.append(trimHeading, rangeLabels, track, durationText);
-      item.append(name, size, preview, trimBox);
+      preview.src = url;
+      preview.controls = true;
+      preview.playsInline = true;
+      preview.preload = "metadata";
+      item.append(name, size, preview);
       list.appendChild(item);
     });
-    const count = document.createElement("p"); count.className = "selection-count";
-    count.textContent = `${files.length} video${files.length === 1 ? "" : "s"} selected — set a start and end time for each video`;
+    const count = document.createElement("p");
+    count.className = "selection-count";
+    count.textContent = `${files.length} video${files.length === 1 ? "" : "s"} selected`;
     holder.append(count, list);
   });
-
-  let ffmpegInstance = null;
-  let ffmpegLoading = null;
-
-  async function getFFmpeg() {
-    if (ffmpegInstance) return ffmpegInstance;
-    if (ffmpegLoading) return ffmpegLoading;
-    ffmpegLoading = (async () => {
-      if (!window.FFmpeg) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js";
-          script.onload = resolve;
-          script.onerror = () => reject(new Error("Could not load the video editing engine. Check your internet connection and try again."));
-          document.head.appendChild(script);
-        });
-      }
-      const { createFFmpeg, fetchFile } = window.FFmpeg || {};
-      if (!createFFmpeg || !fetchFile) throw new Error("The video editing engine could not start in this browser.");
-      const ffmpeg = createFFmpeg({
-        log: false,
-        corePath: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js",
-        progress: ({ ratio }) => {
-          const status = $("videoMessage");
-          if (status && ratio >= 0) status.textContent = `Preparing trimmed video… ${Math.min(99, Math.round(ratio * 100))}%`;
-        }
-      });
-      await ffmpeg.load();
-      ffmpegInstance = { ffmpeg, fetchFile };
-      return ffmpegInstance;
-    })().catch(error => { ffmpegLoading = null; throw error; });
-    return ffmpegLoading;
-  }
-
-  async function trimVideoFile(file, start, end) {
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
-      throw new Error(`Invalid trim range for ${file.name}.`);
-    }
-    // FFmpeg.wasm performs a real transcode; it does not depend on captureStream/MediaRecorder.
-    // Use one worker for iOS Safari compatibility and lower memory overhead.
-    const { ffmpeg, fetchFile } = await getFFmpeg();
-    const inputName = `input_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${(file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
-    const outputName = `trimmed_${Date.now()}.mp4`;
-    try {
-      ffmpeg.FS("writeFile", inputName, await fetchFile(file));
-      const duration = Math.max(0.1, end - start);
-      await ffmpeg.run(
-        "-ss", String(start), "-i", inputName, "-t", String(duration),
-        "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "ultrafast",
-        "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outputName
-      );
-      const bytes = ffmpeg.FS("readFile", outputName);
-      if (!bytes || !bytes.length) throw new Error("The trimmed video is empty. Try a shorter or different range.");
-      return new File([bytes], file.name.replace(/\.[^.]+$/, "") + "-trimmed.mp4", { type: "video/mp4", lastModified: Date.now() });
-    } catch (error) {
-      const message = String(error?.message || error);
-      if (/memory|allocation|abort/i.test(message)) {
-        throw new Error("This video is too large for the iPhone's available memory. Try a shorter clip or a smaller original video.");
-      }
-      throw new Error(`Could not trim ${file.name}: ${message}`);
-    } finally {
-      try { ffmpeg.FS("unlink", inputName); } catch (_) {}
-      try { ffmpeg.FS("unlink", outputName); } catch (_) {}
-    }
-  }
 
   async function uploadPhoto(file, albumId, index) {
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
@@ -574,12 +452,9 @@ function editAlbum(a) {
   async function uploadVideo(file, index, total) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     if (!file.type.startsWith("video/") && !["mp4", "mov", "m4v", "webm"].includes(ext)) throw new Error(`${file.name}: Please choose a video file.`);
-    const settings = selectedVideoSettings.get(index);
-    let uploadFile = file;
-    if (settings && settings.duration && (settings.start > .05 || settings.end < settings.duration - .15)) {
-      uploadFile = await trimVideoFile(file, settings.start, settings.end);
-    }
-    const outputExt = uploadFile.type.includes("webm") ? "webm" : uploadFile.type.includes("quicktime") ? "mov" : "mp4";
+    // Upload the original video unchanged; trimming has been removed.
+    const uploadFile = file;
+    const outputExt = uploadFile.type.includes("webm") ? "webm" : uploadFile.type.includes("quicktime") ? "mov" : (ext === "m4v" ? "m4v" : "mp4");
     const safeName = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-");
     const unique = `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
     const path = `videos/${unique}-${safeName}.${outputExt}`;
@@ -859,7 +734,6 @@ function editAlbum(a) {
       $("videoForm").reset();
       $("videoPreview").innerHTML = "";
       clearVideoPreviewUrls();
-      selectedVideoSettings.clear();
     }
     await loadAdminVideos();
     btn.disabled = false;
