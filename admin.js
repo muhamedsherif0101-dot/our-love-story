@@ -438,49 +438,68 @@ function editAlbum(a) {
     holder.append(count, list);
   });
 
-  async function trimVideoFile(file, start, end) {
-    const probeUrl = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    video.src = probeUrl; video.preload = "auto"; video.playsInline = true;
-    video.muted = false;
-    try {
-      await new Promise((resolve, reject) => {
-        video.onloadedmetadata = resolve; video.onerror = () => reject(new Error(`Could not read ${file.name} for trimming.`));
-      });
-      const duration = video.duration;
-      if (!(start >= 0 && end > start && end <= duration + .2)) throw new Error(`Invalid trim range for ${file.name}.`);
-      const capture = video.captureStream || video.mozCaptureStream;
-      if (!capture || !window.MediaRecorder) throw new Error("This browser cannot trim video in-page. Try a recent Chrome or Safari browser, or upload the full video.");
-      const stream = capture.call(video);
-      const mimeCandidates = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
-      const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) throw new Error("This browser does not support video trimming. You can still upload the original video.");
-      const chunks = [];
-      const recorder = new MediaRecorder(stream, { mimeType });
-      const completed = new Promise((resolve, reject) => {
-        recorder.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
-        recorder.onerror = () => reject(new Error("Video trimming failed during recording."));
-        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
-      });
-      if (start > 0.05) {
+  let ffmpegInstance = null;
+  let ffmpegLoading = null;
+
+  async function getFFmpeg() {
+    if (ffmpegInstance) return ffmpegInstance;
+    if (ffmpegLoading) return ffmpegLoading;
+    ffmpegLoading = (async () => {
+      if (!window.FFmpeg) {
         await new Promise((resolve, reject) => {
-          video.onseeked = resolve; video.onerror = () => reject(new Error("Could not seek to the selected start time.")); video.currentTime = start;
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("Could not load the video editing engine. Check your internet connection and try again."));
+          document.head.appendChild(script);
         });
       }
-      recorder.start(250);
-      await video.play();
-      await new Promise(resolve => {
-        const check = () => { if (video.currentTime >= end || video.ended) { video.pause(); if (recorder.state !== "inactive") recorder.stop(); resolve(); } };
-        video.addEventListener("timeupdate", check);
-        video.addEventListener("ended", check, { once: true });
-        check();
+      const { createFFmpeg, fetchFile } = window.FFmpeg || {};
+      if (!createFFmpeg || !fetchFile) throw new Error("The video editing engine could not start in this browser.");
+      const ffmpeg = createFFmpeg({
+        log: false,
+        corePath: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js",
+        progress: ({ ratio }) => {
+          const status = $("videoMessage");
+          if (status && ratio >= 0) status.textContent = `Preparing trimmed video… ${Math.min(99, Math.round(ratio * 100))}%`;
+        }
       });
-      const blob = await completed;
-      stream.getTracks().forEach(track => track.stop());
-      if (!blob.size) throw new Error("The trimmed video is empty. Try a different range.");
-      return blob;
+      await ffmpeg.load();
+      ffmpegInstance = { ffmpeg, fetchFile };
+      return ffmpegInstance;
+    })().catch(error => { ffmpegLoading = null; throw error; });
+    return ffmpegLoading;
+  }
+
+  async function trimVideoFile(file, start, end) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
+      throw new Error(`Invalid trim range for ${file.name}.`);
+    }
+    // FFmpeg.wasm performs a real transcode; it does not depend on captureStream/MediaRecorder.
+    // Use one worker for iOS Safari compatibility and lower memory overhead.
+    const { ffmpeg, fetchFile } = await getFFmpeg();
+    const inputName = `input_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${(file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+    const outputName = `trimmed_${Date.now()}.mp4`;
+    try {
+      ffmpeg.FS("writeFile", inputName, await fetchFile(file));
+      const duration = Math.max(0.1, end - start);
+      await ffmpeg.run(
+        "-ss", String(start), "-i", inputName, "-t", String(duration),
+        "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "ultrafast",
+        "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outputName
+      );
+      const bytes = ffmpeg.FS("readFile", outputName);
+      if (!bytes || !bytes.length) throw new Error("The trimmed video is empty. Try a shorter or different range.");
+      return new File([bytes], file.name.replace(/\.[^.]+$/, "") + "-trimmed.mp4", { type: "video/mp4", lastModified: Date.now() });
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (/memory|allocation|abort/i.test(message)) {
+        throw new Error("This video is too large for the iPhone's available memory. Try a shorter clip or a smaller original video.");
+      }
+      throw new Error(`Could not trim ${file.name}: ${message}`);
     } finally {
-      video.pause(); video.src = ""; URL.revokeObjectURL(probeUrl);
+      try { ffmpeg.FS("unlink", inputName); } catch (_) {}
+      try { ffmpeg.FS("unlink", outputName); } catch (_) {}
     }
   }
 
@@ -547,12 +566,11 @@ function editAlbum(a) {
     try {
       const { data, error } = await db.from("album_videos")
         .select("id,storage_path,thumbnail_storage_path")
-        .is("thumbnail_storage_path", null)
         .order("created_at", { ascending: true });
       if (error) throw error;
 
       if (!data || !data.length) {
-        status.textContent = "All videos already have preview images ❤️";
+        status.textContent = "No videos were found.";
         status.className = "message success";
         return;
       }
@@ -577,7 +595,7 @@ function editAlbum(a) {
           if (uploadError) throw uploadError;
 
           const { error: updateError } = await db.from("album_videos")
-            .update({ thumbnail_storage_path: thumbnailPath, album_id: null, show_in_section: true })
+            .update({ thumbnail_storage_path: thumbnailPath })
             .eq("id", video.id);
           if (updateError) throw updateError;
           done++;

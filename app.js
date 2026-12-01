@@ -126,33 +126,59 @@ function createVideoCard(video) {
   previewButton.type = "button";
   previewButton.className = "video-thumb-button";
   previewButton.setAttribute("aria-label", "Play memory video");
+  previewButton.disabled = true;
+  const playIcon = document.createElement("span");
+  playIcon.className = "video-play-icon";
+  playIcon.textContent = "▶";
+  previewButton.appendChild(playIcon);
+
+  // Resolve the signed URL before the tap, so Safari receives play() directly
+  // inside the user's click gesture instead of after an awaited network request.
+  const videoUrlPromise = signedVideo(video.storage_path);
+  const posterPromise = video.thumbnail_storage_path
+    ? signedVideo(video.thumbnail_storage_path).catch(() => null)
+    : Promise.resolve(null);
   if (video.thumbnail_storage_path) {
-    signedVideo(video.thumbnail_storage_path).then(url => {
+    posterPromise.then(url => {
+      if (!url) { previewButton.classList.add("video-thumb-fallback"); return; }
       const image = document.createElement("img");
-      image.className = "video-thumbnail"; image.src = url; image.alt = "Video preview"; image.loading = "lazy";
+      image.className = "video-thumbnail";
+      image.src = url;
+      image.alt = "Video preview";
+      image.loading = "lazy";
       image.onerror = () => { image.remove(); previewButton.classList.add("video-thumb-fallback"); };
       previewButton.prepend(image);
-    }).catch(error => { console.error("Video thumbnail error:", error); previewButton.classList.add("video-thumb-fallback"); });
+    }).catch(() => previewButton.classList.add("video-thumb-fallback"));
   } else previewButton.classList.add("video-thumb-fallback");
-  const playIcon = document.createElement("span"); playIcon.className = "video-play-icon"; playIcon.textContent = "▶";
-  previewButton.appendChild(playIcon);
-  previewButton.addEventListener("click", async () => {
-    previewButton.disabled = true;
-    try {
-      const url = await signedVideo(video.storage_path);
-      const modal = $("videoPlayerModal");
-      const player = $("activeMemoryVideo");
-      player.pause(); player.src = url;
-      if (video.thumbnail_storage_path) {
-        try { player.poster = await signedVideo(video.thumbnail_storage_path); } catch (_) { player.removeAttribute("poster"); }
-      } else player.removeAttribute("poster");
-      modal.classList.add("visible");
+
+  videoUrlPromise.then(() => { previewButton.disabled = false; })
+    .catch(error => { console.error("Video URL error:", error); previewButton.classList.add("video-thumb-fallback"); previewButton.disabled = false; });
+
+  previewButton.addEventListener("click", () => {
+    if (previewButton.disabled) return;
+    const modal = $("videoPlayerModal");
+    const player = $("activeMemoryVideo");
+    modal.classList.add("visible");
+    document.body.classList.add("modal-open");
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    // Promise is normally already fulfilled because it was prefetched above.
+    videoUrlPromise.then(async url => {
+      player.src = url;
+      const poster = await posterPromise;
+      if (poster) player.poster = poster;
+      else player.removeAttribute("poster");
       player.load();
-      document.body.classList.add("modal-open");
       const playPromise = player.play();
-      if (playPromise && playPromise.catch) playPromise.catch(() => {});
-    } catch (error) { console.error("Video loading error:", error); alert("Could not load this video. Please try again."); }
-    finally { previewButton.disabled = false; }
+      if (playPromise?.catch) playPromise.catch(error => {
+        console.warn("Autoplay was blocked; the native play control remains available.", error);
+      });
+    }).catch(error => {
+      console.error("Video loading error:", error);
+      modal.classList.remove("visible");
+      alert("Could not load this video. Please try again.");
+    });
   });
   card.appendChild(previewButton);
   return card;
