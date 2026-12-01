@@ -123,47 +123,69 @@ function createVideoCard(video) {
   const card = document.createElement("article");
   card.className = "video-card";
 
-  const title = document.createElement("h3");
-  title.textContent = video.title || "A Special Moment";
+  const previewButton = document.createElement("button");
+  previewButton.type = "button";
+  previewButton.className = "video-thumb-button";
+  previewButton.setAttribute("aria-label", `Play ${video.title || "memory"}`);
 
-  const description = document.createElement("p");
-  description.className = "video-description";
-  description.textContent = video.description || "";
+  if (video.thumbnail_storage_path) {
+    signedVideo(video.thumbnail_storage_path).then(url => {
+      const image = document.createElement("img");
+      image.className = "video-thumbnail";
+      image.src = url;
+      image.alt = video.title || "A special memory";
+      image.loading = "lazy";
+      previewButton.prepend(image);
+    }).catch(error => {
+      console.error("Video thumbnail error:", error);
+      previewButton.classList.add("video-thumb-fallback");
+    });
+  } else {
+    previewButton.classList.add("video-thumb-fallback");
+  }
+
+  const playIcon = document.createElement("span");
+  playIcon.className = "video-play-icon";
+  playIcon.textContent = "▶";
+  previewButton.appendChild(playIcon);
+
+  const title = document.createElement("p");
+  title.className = "video-card-title";
+  title.textContent = video.title || "A Special Moment";
 
   const player = document.createElement("video");
   player.className = "memory-video";
   player.controls = true;
-  player.preload = "none";
+  player.preload = "metadata";
   player.playsInline = true;
   player.hidden = true;
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "video-load-btn";
-  button.textContent = "Load Video ♡";
+  if (video.thumbnail_storage_path) {
+    signedVideo(video.thumbnail_storage_path).then(url => { player.poster = url; }).catch(() => {});
+  }
 
   const message = document.createElement("p");
   message.className = "video-message";
 
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    button.textContent = "Loading...";
-
+  previewButton.addEventListener("click", async () => {
+    previewButton.disabled = true;
+    previewButton.classList.add("is-loading");
     try {
       const url = await signedVideo(video.storage_path);
       player.src = url;
       player.hidden = false;
+      previewButton.hidden = true;
       player.load();
-      button.hidden = true;
+      const playResult = player.play();
+      if (playResult && typeof playResult.catch === "function") playResult.catch(() => {});
     } catch (error) {
       console.error("Video loading error:", error);
-      button.disabled = false;
-      button.textContent = "Try Again";
+      previewButton.disabled = false;
+      previewButton.classList.remove("is-loading");
       message.textContent = "Could not load this video. Please try again.";
     }
   });
 
-  card.append(title, description, button, message, player);
+  card.append(previewButton, title, message, player);
   return card;
 }
 
@@ -171,35 +193,26 @@ async function loadVideos() {
   const holder = $("videosGrid");
   if (!holder) return;
 
-  holder.innerHTML = '<div class="loading">Loading our videos…</div>';
+  holder.innerHTML = '<div class="loading">Loading our memories…</div>';
 
   const { data, error } = await db
     .from("album_videos")
-    .select("id,album_id,storage_path,title,description,show_in_section,created_at")
-    .eq("show_in_section", true)
+    .select("id,storage_path,thumbnail_storage_path,title,description,created_at")
     .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Videos loading error:", error);
-    holder.innerHTML = '<p class="error">Could not load our videos.</p>';
+    holder.innerHTML = '<p class="error">Could not load our memories.</p>';
     return;
   }
 
   holder.innerHTML = "";
-
   if (!data || !data.length) {
-    holder.innerHTML = `
-      <div class="empty-state">
-        <span>♡</span>
-        <h3>Our little movie collection</h3>
-        <p class="arabic" dir="rtl">لسه هنضيف فيديوهاتنا الحلوة هنا ❤️</p>
-      </div>`;
+    holder.innerHTML = '<div class="empty-state"><span>♡</span><p class="arabic" dir="rtl">لسه هنضيف ذكرياتنا المصوّرة هنا ❤️</p></div>';
     return;
   }
 
-  data.forEach(video => {
-    holder.appendChild(createVideoCard(video));
-  });
+  data.forEach(video => holder.appendChild(createVideoCard(video)));
 }
 
   let globalPlaylist = [];

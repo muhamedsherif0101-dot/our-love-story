@@ -144,19 +144,6 @@ const VIDEO_BUCKET = "memory-videos";
     albumsCache = data || [];
 $("albumCount").textContent = `${albumsCache.length} albums`;
 
-const videoAlbum = $("videoAlbum");
-const selectedAlbum = videoAlbum.value;
-
-videoAlbum.innerHTML = '<option value="">No album</option>';
-
-for (const album of albumsCache) {
-  const option = document.createElement("option");
-  option.value = album.id;
-  option.textContent = album.title;
-  videoAlbum.appendChild(option);
-}
-
-videoAlbum.value = selectedAlbum;
     const list=$("adminAlbums"); list.innerHTML="";
     if (!albumsCache.length) {
   list.innerHTML = '<p class="muted arabic" dir="rtl">لسه مفيش ألبومات. ابدأ بأول ذكرى ❤️</p>';
@@ -320,30 +307,102 @@ function editAlbum(a) {
   }
   $("photos").addEventListener("change", renderPhotoSelection);
  
-  let videoPreviewUrl = null;
+  let videoPreviewUrls = [];
+
+  function waitForMediaEvent(media, successEvent, failureMessage) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error("Video preview timed out.")), 25000);
+      function cleanup() {
+        clearTimeout(timer);
+        media.removeEventListener(successEvent, onSuccess);
+        media.removeEventListener("error", onError);
+      }
+      function finish(error) {
+        cleanup();
+        error ? reject(error) : resolve();
+      }
+      function onSuccess() { finish(); }
+      function onError() { finish(new Error(failureMessage || "This video format could not be previewed in this browser.")); }
+      media.addEventListener(successEvent, onSuccess, { once: true });
+      media.addEventListener("error", onError, { once: true });
+    });
+  }
+
+  async function makeVideoThumbnail(source, isRemote = false) {
+    let objectUrl = null;
+    let sourceUrl = source;
+    if (source instanceof Blob) {
+      objectUrl = URL.createObjectURL(source);
+      sourceUrl = objectUrl;
+    }
+
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    if (isRemote) video.crossOrigin = "anonymous";
+
+    try {
+      const metadataReady = waitForMediaEvent(video, "loadedmetadata", "Could not read this video's metadata. The format may not be supported by this browser.");
+      video.src = sourceUrl;
+      video.load();
+      await metadataReady;
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const seekTo = duration > 1 ? Math.min(Math.max(duration * 0.12, 0.5), 2.5) : 0;
+      if (seekTo > 0) {
+        const seekReady = waitForMediaEvent(video, "seeked", "Could not capture a frame from this video.");
+        video.currentTime = seekTo;
+        await seekReady;
+      } else if (video.readyState < 2) {
+        await waitForMediaEvent(video, "loadeddata", "Could not read a frame from this video.");
+      }
+
+      const width = video.videoWidth || 640;
+      const height = video.videoHeight || 360;
+      const scale = Math.min(1, 640 / Math.max(width, height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext("2d");
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
+      if (!blob) throw new Error("Could not create the preview image.");
+      return blob;
+    } finally {
+      video.removeAttribute("src");
+      video.load();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function clearVideoPreviewUrls() {
+    videoPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+    videoPreviewUrls = [];
+  }
 
   $("videoFile").addEventListener("change", () => {
-    const file = $("videoFile").files[0];
+    const files = Array.from($("videoFile").files || []);
     const holder = $("videoPreview");
     holder.innerHTML = "";
+    clearVideoPreviewUrls();
+    if (!files.length) return;
 
-    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
-    videoPreviewUrl = null;
-
-    if (!file) return;
-
-    videoPreviewUrl = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    video.src = videoPreviewUrl;
-    video.controls = true;
-    video.preload = "metadata";
-    video.playsInline = true;
-
-    const meta = document.createElement("p");
-    meta.className = "hint";
-    meta.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-
-    holder.append(video, meta);
+    const list = document.createElement("div");
+    list.className = "selected-video-grid";
+    files.forEach(file => {
+      const item = document.createElement("div");
+      item.className = "selected-video-item";
+      const name = document.createElement("strong");
+      name.textContent = file.name;
+      const size = document.createElement("span");
+      size.textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+      item.append(name, size);
+      list.appendChild(item);
+    });
+    const count = document.createElement("p");
+    count.className = "selection-count";
+    count.textContent = `${files.length} video${files.length === 1 ? "" : "s"} selected`;
+    holder.append(count, list);
   });
 
   async function uploadPhoto(file, albumId, index) {
@@ -369,41 +428,117 @@ function editAlbum(a) {
     }
   }
 
-  async function uploadVideo(file) {
-    if (!file) throw new Error("Please choose a video.");
-
+  async function uploadVideo(file, index, total) {
     const ext = (file.name.split(".").pop() || "").toLowerCase();
-
-    if (!["mp4", "mov", "m4v"].includes(ext) && !file.type.startsWith("video/")) {
-      throw new Error("Please choose an MP4, MOV, or M4V video.");
+    if (!file.type.startsWith("video/") && !["mp4", "mov", "m4v"].includes(ext)) {
+      throw new Error(`${file.name}: Please choose an MP4, MOV, or M4V video.`);
     }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = `videos/${Date.now()}-${safeName}`;
+    const unique = `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
+    const path = `videos/${unique}-${safeName}`;
+    const contentType = file.type || (ext === "mov" ? "video/quicktime" : "video/mp4");
 
-    const contentType = file.type || (
-      ext === "mov" ? "video/quicktime" : "video/mp4"
-    );
+    let thumbnailPath = null;
+    try {
+      const thumbnailBlob = await makeVideoThumbnail(file);
+      thumbnailPath = `videos/thumbnails/${unique}.jpg`;
+      const { error: thumbError } = await db.storage.from(VIDEO_BUCKET).upload(thumbnailPath, thumbnailBlob, {
+        upsert: false,
+        contentType: "image/jpeg",
+        cacheControl: "31536000"
+      });
+      if (thumbError) throw thumbError;
+    } catch (thumbError) {
+      console.warn(`Preview could not be created for ${file.name}:`, thumbError);
+      thumbnailPath = null;
+    }
 
-    const { error: uploadError } = await db.storage
-      .from(VIDEO_BUCKET)
-      .upload(path, file, { upsert: false, contentType });
+    const { error: uploadError } = await db.storage.from(VIDEO_BUCKET).upload(path, file, {
+      upsert: false,
+      contentType,
+      cacheControl: "3600"
+    });
+    if (uploadError) {
+      if (thumbnailPath) await db.storage.from(VIDEO_BUCKET).remove([thumbnailPath]);
+      throw uploadError;
+    }
 
-    if (uploadError) throw uploadError;
-
-    const albumId = $("videoAlbum").value || null;
-
+    const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
     const { error: saveError } = await db.from("album_videos").insert({
-      album_id: albumId,
+      album_id: null,
       storage_path: path,
-      title: $("videoTitle").value.trim(),
+      thumbnail_storage_path: thumbnailPath,
+      title: baseName || `Memory ${index + 1}`,
       description: $("videoDescription").value.trim() || null,
-      show_in_section: $("showVideoInSection").checked
+      show_in_section: true
     });
 
     if (saveError) {
-      await db.storage.from(VIDEO_BUCKET).remove([path]);
+      await db.storage.from(VIDEO_BUCKET).remove([path, ...(thumbnailPath ? [thumbnailPath] : [])]);
       throw saveError;
+    }
+  }
+
+  async function createMissingVideoThumbnails() {
+    const button = $("generateVideoThumbsBtn");
+    const status = $("thumbnailMessage");
+    button.disabled = true;
+    status.className = "message";
+    status.textContent = "Preparing the existing videos... Keep this page open.";
+
+    try {
+      const { data, error } = await db.from("album_videos")
+        .select("id,storage_path,title,thumbnail_storage_path")
+        .is("thumbnail_storage_path", null)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+
+      if (!data || !data.length) {
+        status.textContent = "All videos already have preview images ❤️";
+        status.className = "message success";
+        return;
+      }
+
+      let done = 0;
+      let failed = 0;
+      for (const video of data) {
+        status.textContent = `Creating previews: ${done + failed + 1} of ${data.length} — ${video.title || "Video"}`;
+        let thumbnailPath = `videos/thumbnails/${video.id}.jpg`;
+        try {
+          const signedUrl = await (async () => {
+            const { data: signed, error: signedError } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(video.storage_path, 300);
+            if (signedError) throw signedError;
+            return signed.signedUrl;
+          })();
+          const thumbnailBlob = await makeVideoThumbnail(signedUrl, true);
+          const { error: uploadError } = await db.storage.from(VIDEO_BUCKET).upload(thumbnailPath, thumbnailBlob, {
+            upsert: true,
+            contentType: "image/jpeg",
+            cacheControl: "31536000"
+          });
+          if (uploadError) throw uploadError;
+
+          const { error: updateError } = await db.from("album_videos")
+            .update({ thumbnail_storage_path: thumbnailPath, album_id: null, show_in_section: true })
+            .eq("id", video.id);
+          if (updateError) throw updateError;
+          done++;
+        } catch (err) {
+          console.error(`Thumbnail generation failed for ${video.title}:`, err);
+          failed++;
+        }
+      }
+
+      status.textContent = `Finished: ${done} preview(s) created${failed ? `, ${failed} could not be processed` : ""}.`;
+      status.className = failed ? "message error" : "message success";
+      await loadAdminVideos();
+    } catch (err) {
+      console.error(err);
+      status.textContent = err.message || "Could not create video previews.";
+      status.className = "message error";
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -411,9 +546,8 @@ function editAlbum(a) {
     const holder = $("adminVideos");
     holder.innerHTML = '<p class="loading">Loading videos...</p>';
 
-    const { data, error } = await db
-      .from("album_videos")
-      .select("id,album_id,storage_path,title,description,show_in_section,created_at")
+    const { data, error } = await db.from("album_videos")
+      .select("id,storage_path,thumbnail_storage_path,title,description,created_at")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -423,7 +557,6 @@ function editAlbum(a) {
     }
 
     holder.innerHTML = "";
-
     if (!data || !data.length) {
       holder.innerHTML = '<p class="muted">No videos uploaded yet.</p>';
       return;
@@ -431,20 +564,31 @@ function editAlbum(a) {
 
     for (const video of data) {
       const row = document.createElement("div");
-      row.className = "admin-album-row";
+      row.className = "admin-video-row";
+      if (video.thumbnail_storage_path) {
+        const image = document.createElement("img");
+        image.className = "admin-video-thumb";
+        try { image.src = await (async () => {
+          const { data: signed, error: signedError } = await db.storage.from(VIDEO_BUCKET).createSignedUrl(video.thumbnail_storage_path, 3600);
+          if (signedError) throw signedError;
+          return signed.signedUrl;
+        })(); } catch (_) { image.alt = "Preview unavailable"; }
+        image.alt = video.title || "Video preview";
+        row.appendChild(image);
+      } else {
+        const missing = document.createElement("div");
+        missing.className = "admin-video-thumb admin-video-thumb-missing";
+        missing.textContent = "♡";
+        row.appendChild(missing);
+      }
 
       const info = document.createElement("div");
+      info.className = "admin-video-info";
       const title = document.createElement("strong");
-      title.textContent = video.title;
-
-      const album = albumsCache.find(a => a.id === video.album_id);
+      title.textContent = video.title || "A Special Moment";
       const details = document.createElement("p");
-      details.textContent =
-        `${album ? "Album: " + album.title : "No album"} · ` +
-        `${video.show_in_section ? "Shown in Our Videos" : "Album only"}`;
-
+      details.textContent = video.thumbnail_storage_path ? "In the shared video gallery" : "Preview image not created yet";
       info.append(title, details);
-
       if (video.description) {
         const desc = document.createElement("p");
         desc.textContent = video.description;
@@ -455,28 +599,20 @@ function editAlbum(a) {
       del.className = "danger-btn small-btn";
       del.textContent = "Delete";
       del.onclick = () => deleteVideo(video);
-
       row.append(info, del);
       holder.appendChild(row);
     }
   }
+
   async function deleteVideo(video) {
     if (!confirm(`Delete "${video.title}"? This cannot be undone.`)) return;
-
     try {
-      const { error: storageError } = await db.storage
-        .from(VIDEO_BUCKET)
-        .remove([video.storage_path]);
-
+      const paths = [video.storage_path];
+      if (video.thumbnail_storage_path) paths.push(video.thumbnail_storage_path);
+      const { error: storageError } = await db.storage.from(VIDEO_BUCKET).remove(paths);
       if (storageError) throw storageError;
-
-      const { error: dbError } = await db
-        .from("album_videos")
-        .delete()
-        .eq("id", video.id);
-
+      const { error: dbError } = await db.from("album_videos").delete().eq("id", video.id);
       if (dbError) throw dbError;
-
       await loadAdminVideos();
     } catch (err) {
       console.error(err);
@@ -636,26 +772,41 @@ function editAlbum(a) {
 
   $("videoForm").addEventListener("submit", async e => {
     e.preventDefault();
-
     const btn = $("saveVideoBtn");
     const status = $("videoMessage");
-    const file = $("videoFile").files[0];
+    const files = Array.from($("videoFile").files || []);
+    if (!files.length) {
+      status.textContent = "Please choose at least one video.";
+      status.className = "message error";
+      return;
+    }
 
     btn.disabled = true;
-    status.textContent = "Uploading video... Please wait.";
-
-    try {
-      await uploadVideo(file);
-      status.textContent = "Video uploaded successfully! ❤️";
-      $("videoForm").reset();
-      await loadAdminVideos();
-    } catch (err) {
-      console.error(err);
-      status.textContent = err.message || "Could not upload video.";
-    } finally {
-      btn.disabled = false;
+    let uploaded = 0;
+    const failed = [];
+    for (let i = 0; i < files.length; i++) {
+      status.textContent = `Uploading video ${i + 1} of ${files.length}: ${files[i].name}`;
+      try {
+        await uploadVideo(files[i], i, files.length);
+        uploaded++;
+      } catch (err) {
+        console.error(err);
+        failed.push(`${files[i].name}: ${err.message || "Upload failed"}`);
+      }
     }
+
+    status.textContent = `${uploaded} of ${files.length} video(s) uploaded successfully.${failed.length ? ` Failed: ${failed.join(" | ")}` : " ❤️"}`;
+    status.className = failed.length ? "message error" : "message success";
+    if (!failed.length) {
+      $("videoForm").reset();
+      $("videoPreview").innerHTML = "";
+      clearVideoPreviewUrls();
+    }
+    await loadAdminVideos();
+    btn.disabled = false;
   });
+
+  $("generateVideoThumbsBtn").addEventListener("click", createMissingVideoThumbnails);
 
   $("albumForm").addEventListener("submit", async e => {
     e.preventDefault();
