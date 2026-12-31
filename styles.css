@@ -852,3 +852,9 @@ body.new-year-open { overflow: hidden; }
 .tree-photo-choice input { align-self:flex-start; accent-color:var(--pink-strong); width:18px; height:18px; }
 .tree-photo-choice img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:#09090d; }
 .tree-photo-choice span { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* New Year tree gallery uploads */
+.tree-upload-label { display:flex; flex-direction:column; gap:8px; margin-top:14px; color:var(--text); font-weight:600; }
+.tree-upload-label input { width:100%; padding:12px; border:1px dashed var(--line); border-radius:12px; background:var(--panel-2); color:var(--muted); }
+.tree-photo-ornament { width:58px; height:58px; }
+@media(max-width:600px) { .tree-photo-ornament { width:48px; height:48px; } }
