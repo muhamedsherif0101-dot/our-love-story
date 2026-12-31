@@ -108,23 +108,25 @@ function setupLoveLetter() {
       holder.innerHTML = '<div class="christmas-tree-scene"><div class="christmas-tree-star">★</div><div class="christmas-tree-shape"><i class="tree-layer tree-layer-one"></i><i class="tree-layer tree-layer-two"></i><i class="tree-layer tree-layer-three"></i><i class="tree-trunk"></i></div><div class="christmas-tree-photos"></div></div>';
       const ornaments = holder.querySelector(".christmas-tree-photos");
       const spots = [[50,14],[30,27],[70,29],[43,39],[59,46],[25,49],[75,54],[38,61],[63,66],[50,76],[27,75],[73,80]];
-      for (let i = 0; i < selected.length; i++) {
-        try {
-          const url = await signedPhoto(selected[i]);
-          const ornament = document.createElement("div");
-          ornament.className = "tree-photo-ornament";
-          ornament.style.left = spots[i][0] + "%";
-          ornament.style.top = spots[i][1] + "%";
-          const image = document.createElement("img");
-          image.src = url;
-          image.alt = "A special memory";
-          image.loading = "lazy";
-          ornament.appendChild(image);
-          ornaments.appendChild(ornament);
-        } catch (photoError) {
-          console.warn("A tree photo could not be loaded:", photoError);
-        }
-      }
+      const { data: signedRows, error: signedError } = await db.storage.from(BUCKET).createSignedUrls(selected, 3600);
+      if (signedError) throw signedError;
+      const signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]));
+      selected.forEach((path, i) => {
+        const url = signedByPath.get(path);
+        if (!url) return;
+        const ornament = document.createElement("div");
+        ornament.className = "tree-photo-ornament";
+        ornament.style.left = spots[i][0] + "%";
+        ornament.style.top = spots[i][1] + "%";
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "A special memory";
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.fetchPriority = i < 4 ? "high" : "auto";
+        ornament.appendChild(image);
+        ornaments.appendChild(ornament);
+      });
     } catch (error) {
       console.error("Christmas tree photos could not be loaded:", error);
     }
