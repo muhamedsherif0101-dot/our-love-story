@@ -506,25 +506,55 @@ async function setupGlobalPlaylist() {
   }
   async function loadAlbums() {
     const holder = $("albums");
-    await loadVideos();
-    await setupGlobalPlaylist();
+
+    // These sections are independent: don't make the album grid wait for them.
+    loadVideos().catch(error => console.warn("Videos could not be loaded:", error));
+    setupGlobalPlaylist().catch(error => console.warn("Music could not be loaded:", error));
+
     const { data, error } = await db
-  .from("albums")
-  .select("id,title,event_date,story,cover_path,sort_order,album_photos(id,storage_path,caption,sort_order)")
-  .order("sort_order", { ascending: true, nullsFirst: false })
-  .order("event_date", { ascending: false, nullsFirst: false });
+      .from("albums")
+      .select("id,title,event_date,story,cover_path,sort_order,album_photos(id,storage_path,caption,sort_order)")
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("event_date", { ascending: false, nullsFirst: false });
+
     if (error) { holder.innerHTML = '<p class="error">Could not load albums. Please refresh and try again.</p>'; console.error(error); return; }
     if (!data?.length) { holder.innerHTML = '<div class="empty-state"><span>♡</span><h3>Our story starts here</h3><p class="arabic" dir="rtl">لسه هنملى المكان ده بذكرياتنا الحلوة.</p></div>'; return; }
+
+    const albums = data.map(album => ({
+      ...album,
+      sortedPhotos: (album.album_photos || []).slice().sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0))
+    }));
+    const coverPaths = albums.map(album => album.cover_path || album.sortedPhotos[0]?.storage_path).filter(Boolean);
+    let coverUrls = new Map();
+
+    if (coverPaths.length) {
+      try {
+        const { data: signedRows, error: signedError } = await db.storage.from(BUCKET).createSignedUrls(coverPaths, 3600);
+        if (signedError) throw signedError;
+        coverUrls = new Map((signedRows || []).map(row => [row.path, row.signedUrl]).filter(row => row[1]));
+      } catch (e) {
+        console.warn("Album covers could not be signed in one batch:", e);
+      }
+    }
+
     holder.innerHTML = "";
-    for (const album of data) {
-      const photos = (album.album_photos || []).sort((a,b) => (a.sort_order||0)-(b.sort_order||0));
-      let cover = "";
-      try { if (album.cover_path) cover = await signedPhoto(album.cover_path); else if (photos[0]) cover = await signedPhoto(photos[0].storage_path); } catch(e) { console.warn(e); }
+    albums.forEach((album, albumIndex) => {
+      const photos = album.sortedPhotos;
+      const coverPath = album.cover_path || photos[0]?.storage_path;
+      const cover = coverUrls.get(coverPath) || "";
       const card = document.createElement("button");
       card.className = "album-card";
       card.type = "button";
       const img = document.createElement("div"); img.className = "album-cover";
-      if (cover) { const image = document.createElement("img"); image.src = cover; image.alt = album.title; img.appendChild(image); }
+      if (cover) {
+        const image = document.createElement("img");
+        image.src = cover;
+        image.alt = album.title;
+        image.loading = albumIndex < 2 ? "eager" : "lazy";
+        image.decoding = "async";
+        if (albumIndex < 2) image.fetchPriority = "high";
+        img.appendChild(image);
+      }
       else img.innerHTML = '<span class="cover-heart">♡</span>';
       const body = document.createElement("div"); body.className = "album-info";
       const date = document.createElement("span"); date.className = "album-date"; date.textContent = formatDate(album.event_date);
@@ -593,20 +623,23 @@ $("albumModal").classList.add("photo-view-mode");
     return;
   }
 
-  // Load signed photo URLs
-  const gallery = [];
-
-  for (const photo of photos) {
-    try {
-      const url = await signedPhoto(photo.storage_path);
-      gallery.push({
-        url,
-        caption: photo.caption || ""
-      });
-    } catch (e) {
-      console.error("Photo error:", e);
-    }
+  // Sign every photo in one request instead of waiting for one request per photo.
+  const paths = photos.map(photo => photo.storage_path);
+  let signedByPath = new Map();
+  try {
+    const { data: signedRows, error: signedError } = await db.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    if (signedError) throw signedError;
+    signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]).filter(row => row[1]));
+  } catch (e) {
+    console.error("Photo URLs could not be loaded:", e);
   }
+
+  const gallery = photos
+    .map(photo => ({
+      url: signedByPath.get(photo.storage_path),
+      caption: photo.caption || ""
+    }))
+    .filter(photo => photo.url);
 
   if (!gallery.length) {
     grid.innerHTML = '<p class="error">Could not load photos.</p>';
@@ -644,15 +677,34 @@ $("albumModal").classList.add("photo-view-mode");
   const counter = document.createElement("div");
   counter.className = "gallery-counter";
 
+  const preloadedImages = new Map();
+
+  function preloadPhoto(index) {
+    if (gallery.length < 2) return;
+    const normalized = (index + gallery.length) % gallery.length;
+    if (preloadedImages.has(normalized)) return;
+    const preload = new Image();
+    preload.decoding = "async";
+    preload.src = gallery[normalized].url;
+    preloadedImages.set(normalized, preload);
+  }
+
   function showPhoto(index) {
     currentIndex = (index + gallery.length) % gallery.length;
 
     image.src = gallery[currentIndex].url;
+    image.loading = "eager";
+    image.decoding = "async";
+    image.fetchPriority = "high";
     caption.textContent = gallery[currentIndex].caption;
     counter.textContent = `${currentIndex + 1} / ${gallery.length}`;
 
     previous.disabled = gallery.length < 2;
     next.disabled = gallery.length < 2;
+
+    // Keep the next and previous photos warm so swiping feels immediate.
+    preloadPhoto(currentIndex + 1);
+    preloadPhoto(currentIndex - 1);
   }
 
   previous.addEventListener("click", () => {
