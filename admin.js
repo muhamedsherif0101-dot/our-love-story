@@ -990,6 +990,7 @@ function editAlbum(a) {
 await loadLoveLetterSettings();
 renderPhotoSelection();
 await refresh();
+await loadTreePhotoChoices();
 await loadAdminMusic();
 
     } catch (e) {
