@@ -244,6 +244,7 @@ $("albumCount").textContent = `${albumsCache.length} albums`;
     if (!albumsCache.length) {
   list.innerHTML = '<p class="muted arabic" dir="rtl">لسه مفيش ألبومات. ابدأ بأول ذكرى ❤️</p>';
   await loadAdminVideos();
+  await loadTreePhotoChoices();
   return;
 }
   for (const a of albumsCache) {
@@ -300,6 +301,7 @@ $("albumCount").textContent = `${albumsCache.length} albums`;
   list.append(row);
 }
  await loadAdminVideos();
+    await loadTreePhotoChoices();
   }
   async function saveAlbumOrder() {
   const btn = $("saveAlbumOrderBtn");
@@ -990,7 +992,6 @@ function editAlbum(a) {
 await loadLoveLetterSettings();
 renderPhotoSelection();
 await refresh();
-await loadTreePhotoChoices();
 await loadAdminMusic();
 
     } catch (e) {
