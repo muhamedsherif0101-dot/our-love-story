@@ -82,7 +82,7 @@ function setupLoveLetter() {
 
  
   // New Year + first anniversary surprise. Preview is admin-only and never consumes the real visit.
-  function setupNewYearSurprise(role) {
+  async function setupNewYearSurprise(role) {
     const overlay = $("newYearSurprise");
     if (!overlay) return;
 
@@ -104,6 +104,7 @@ function setupLoveLetter() {
     }
 
     if (!shouldShow) return;
+    await renderChristmasTree();
     overlay.classList.remove("hidden");
     overlay.setAttribute("aria-hidden", "false");
     document.body.classList.add("new-year-open");
@@ -683,7 +684,7 @@ await loadLoveLetter();
           await loadSiteContent();
           setupLoveLetter();
 await loadLoveLetter();
-          setupNewYearSurprise(role);
+          await setupNewYearSurprise(role);
           await loadAlbums(); return;
         }
       } catch(e) { console.error(e); }
