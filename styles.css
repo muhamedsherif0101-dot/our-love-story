@@ -1021,3 +1021,84 @@ body.new-year-open { overflow: hidden; }
   .tree-memory-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tree-photo-ornament { width: 42px; height: 42px; }
 }
+
+
+/* Refined anniversary tree: elegant silhouette, ten photo keepsakes */
+.christmas-tree-scene {
+  width: min(100%, 360px);
+  height: 410px;
+  margin: 0 auto;
+  isolation: isolate;
+}
+.tree-halo {
+  position: absolute;
+  inset: 22px 8% 34px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #d8b77a20 0%, #e3a0bb0d 44%, transparent 72%);
+  filter: blur(12px);
+}
+.tree-illustration {
+  position: absolute;
+  inset: 12px 0 0;
+  width: 100%;
+  height: 94%;
+  overflow: visible;
+  filter: drop-shadow(0 12px 18px #0009);
+}
+.christmas-tree-star {
+  top: 8px;
+  z-index: 5;
+  color: #ffe7a8;
+  font-size: 35px;
+  text-shadow: 0 0 9px #fff0bd, 0 0 25px #d8b77a;
+}
+.christmas-tree-photos {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+}
+.tree-photo-ornament {
+  width: 58px;
+  height: 58px;
+  padding: 3px;
+  border: 1px solid #ffe8b4;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffe7ae, #b88b4c 58%, #f5d99b);
+  box-shadow: 0 0 0 3px #f4dca522, 0 5px 15px #000b, 0 0 18px #f4d58a66;
+}
+.tree-photo-ornament::before {
+  height: 10px;
+  border-left: 1px solid #f7e5b9;
+}
+.tree-photo-ornament img {
+  border: 2px solid #fff5dc;
+}
+.tree-base-glow {
+  position: absolute;
+  left: 23%;
+  right: 23%;
+  bottom: 18px;
+  height: 20px;
+  border-radius: 50%;
+  background: #d8b77a35;
+  filter: blur(13px);
+}
+.tree-workshop-stage {
+  background: radial-gradient(ellipse at 50% 43%, #254a3a55, #0c0c12 73%);
+  border-color: #d8b77a55;
+}
+.tree-memory-card {
+  border-radius: 11px;
+}
+.tree-memory-card:disabled, .tree-memory-card.tree-choice-disabled {
+  opacity: .35;
+  filter: grayscale(.65);
+  cursor: default;
+  pointer-events: none;
+}
+.tree-memory-card img { aspect-ratio: 1 / 1; }
+.tree-progress { font-size: 13px; color: #f0d4df; }
+@media(max-width:600px) {
+  .christmas-tree-scene { height: 370px; transform: none; margin-bottom: 0; }
+  .tree-photo-ornament { width: 49px; height: 49px; }
+}
