@@ -599,8 +599,7 @@ body.appendChild(count);
 card.append(img, body);
       card.addEventListener("click", () => openAlbum(album, photos));
       holder.appendChild(card);
-    }
-
+    });
   }
 
 async function openAlbum(album, photos) {
