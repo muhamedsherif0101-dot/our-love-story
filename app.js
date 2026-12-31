@@ -81,6 +81,53 @@ function setupLoveLetter() {
 }
 
  
+  // New Year + first anniversary surprise. Preview is admin-only and never consumes the real visit.
+  function setupNewYearSurprise(role) {
+    const overlay = $("newYearSurprise");
+    if (!overlay) return;
+
+    const previewRequested = new URLSearchParams(location.search).get("ny-preview") === "1";
+    const isAdminPreview = previewRequested && role === "admin";
+    const isLola = role === "viewer";
+    const seenKey = "lola_new_year_2027_seen_v1";
+
+    let shouldShow = isAdminPreview;
+    if (!shouldShow && isLola) {
+      const now = new Date();
+      const startsAt = new Date(2026, 11, 31, 23, 55, 0);
+      const endsAt = new Date(2027, 0, 2, 0, 0, 0);
+      let alreadySeen = false;
+      try { alreadySeen = localStorage.getItem(seenKey) === "yes"; } catch (error) {
+        console.warn("Could not read the New Year surprise state:", error);
+      }
+      shouldShow = !alreadySeen && now >= startsAt && now < endsAt;
+    }
+
+    if (!shouldShow) return;
+    overlay.classList.remove("hidden");
+    overlay.setAttribute("aria-hidden", "false");
+    document.body.classList.add("new-year-open");
+    if (isAdminPreview) overlay.querySelector(".new-year-preview-label")?.classList.remove("hidden");
+
+    function closeSurprise() {
+      overlay.classList.add("hidden");
+      overlay.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("new-year-open");
+      if (!isAdminPreview && isLola) {
+        try { localStorage.setItem(seenKey, "yes"); } catch (error) {
+          console.warn("Could not save the New Year surprise state:", error);
+        }
+      }
+      overlay.removeEventListener("click", onBackdrop);
+      $("closeNewYearSurprise")?.removeEventListener("click", closeSurprise);
+    }
+    function onBackdrop(event) {
+      if (event.target === overlay) closeSurprise();
+    }
+    $("closeNewYearSurprise")?.addEventListener("click", closeSurprise);
+    overlay.addEventListener("click", onBackdrop);
+  }
+
   async function getRole(userId) {
     const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId).maybeSingle();
     if (error) throw error;
@@ -617,6 +664,7 @@ $("albumModal").classList.add("photo-view-mode");
       await loadSiteContent();
       setupLoveLetter();
 await loadLoveLetter();
+      setupNewYearSurprise(role);
       await loadAlbums();
     } catch(err) { console.error(err); showError("Could not verify account permissions. Please try again."); }
   });
@@ -635,6 +683,7 @@ await loadLoveLetter();
           await loadSiteContent();
           setupLoveLetter();
 await loadLoveLetter();
+          setupNewYearSurprise(role);
           await loadAlbums(); return;
         }
       } catch(e) { console.error(e); }
