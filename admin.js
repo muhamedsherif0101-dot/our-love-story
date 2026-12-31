@@ -149,6 +149,8 @@ const VIDEO_BUCKET = "memory-videos";
     const image = document.createElement("img");
     image.alt = "Christmas tree photo";
     image.src = url;
+    image.loading = "lazy";
+    image.decoding = "async";
     const name = document.createElement("span");
     name.textContent = caption;
     checkbox.addEventListener("change", () => {
@@ -192,19 +194,22 @@ const VIDEO_BUCKET = "memory-videos";
       grid.className = "tree-photo-choice-grid";
       holder.appendChild(grid);
 
+      const allTreePaths = [
+        ...treeAlbumPhotos.map(photo => photo.storage_path),
+        ...treeUploadedPhotos
+      ];
+      const { data: signedRows, error: signedError } = allTreePaths.length
+        ? await db.storage.from(BUCKET).createSignedUrls(allTreePaths, 3600)
+        : { data: [], error: null };
+      if (signedError) throw signedError;
+      const signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]));
       for (const photo of treeAlbumPhotos) {
-        try {
-          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(photo.storage_path, 3600);
-          if (signedError) throw signedError;
-          addTreePhotoChoice(String(photo.id), signed.signedUrl, albumNames.get(String(photo.album_id)) || "Memory album");
-        } catch (error) { console.warn("Tree photo preview unavailable:", error); }
+        const url = signedByPath.get(photo.storage_path);
+        if (url) addTreePhotoChoice(String(photo.id), url, albumNames.get(String(photo.album_id)) || "Memory album");
       }
       for (const path of treeUploadedPhotos) {
-        try {
-          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
-          if (signedError) throw signedError;
-          addTreePhotoChoice("storage:" + path, signed.signedUrl, "From your gallery");
-        } catch (error) { console.warn("Uploaded tree photo preview unavailable:", error); }
+        const url = signedByPath.get(path);
+        if (url) addTreePhotoChoice("storage:" + path, url, "From your gallery");
       }
       if (!grid.children.length) holder.innerHTML = '<p class="muted arabic" dir="rtl">اختار صور من الألبومات أو ارفع صور من معرض جهازك ❤️</p>';
       updateTreePhotoCount();
