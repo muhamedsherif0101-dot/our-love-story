@@ -93,18 +93,16 @@ function setupLoveLetter() {
       const saved = JSON.parse(setting?.content_value || "[]");
       if (!Array.isArray(saved) || !saved.length) return;
       const ids = saved.filter(value => !String(value).startsWith("storage:"));
-      const paths = saved.filter(value => String(value).startsWith("storage:")).map(value => String(value).slice(8));
-      let photos = [];
+      let byId = new Map();
       if (ids.length) {
         const { data, error } = await db.from("album_photos").select("id,storage_path").in("id", ids);
         if (error) throw error;
-        const byId = new Map((data || []).map(photo => [String(photo.id), photo]));
-        photos = ids.map(id => byId.get(String(id))).filter(Boolean);
+        byId = new Map((data || []).map(photo => [String(photo.id), photo.storage_path]));
       }
-      const selected = [
-        ...photos.map(photo => photo.storage_path),
-        ...paths
-      ].filter(Boolean).slice(0, 12);
+      const selected = saved.map(value => {
+        const key = String(value);
+        return key.startsWith("storage:") ? key.slice(8) : byId.get(key);
+      }).filter(Boolean).slice(0, 12);
       if (!selected.length) return;
 
       holder.innerHTML = '<div class="christmas-tree-scene"><div class="christmas-tree-star">★</div><div class="christmas-tree-shape"><i class="tree-layer tree-layer-one"></i><i class="tree-layer tree-layer-two"></i><i class="tree-layer tree-layer-three"></i><i class="tree-trunk"></i></div><div class="christmas-tree-photos"></div></div>';
