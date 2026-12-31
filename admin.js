@@ -132,7 +132,7 @@ const VIDEO_BUCKET = "memory-videos";
   let selectedTreePhotoIds = [];
   let treeUploadedPhotos = [];
   let treeAlbumPage = 0;
-  const TREE_PHOTOS_PER_PAGE = 30;
+  const TREE_PHOTOS_PER_PAGE = 12;
   let treePhotoSettingsLoaded = false;
 
   function updateTreePhotoCount() {
@@ -211,10 +211,22 @@ const VIDEO_BUCKET = "memory-videos";
       treeUploadedPhotos = selectedTreePhotoIds.filter(value => value.startsWith("storage:")).map(value => value.slice(8));
       const pagePhotos = photos || [];
       const paths = [...pagePhotos.map(photo => photo.storage_path), ...treeUploadedPhotos];
-      const { data: signedRows, error: signedError } = paths.length
-        ? await db.storage.from(BUCKET).createSignedUrls(paths, 3600)
-        : { data: [], error: null };
-      if (signedError) throw signedError;
+      let signedRows = [];
+      if (paths.length) {
+        // Prefer small WebP thumbnails to avoid downloading full-resolution originals.
+        const optimized = await db.storage.from(BUCKET).createSignedUrls(paths, 3600, {
+          transform: { width: 240, height: 240, quality: 45 }
+        });
+        if (!optimized.error) {
+          signedRows = optimized.data || [];
+        } else {
+          // Keep the picker usable on Supabase plans/projects without image transformations.
+          console.warn("Image transformations unavailable; using original images:", optimized.error);
+          const originals = await db.storage.from(BUCKET).createSignedUrls(paths, 3600);
+          if (originals.error) throw originals.error;
+          signedRows = originals.data || [];
+        }
+      }
       const signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]));
 
       holder.innerHTML = "";
