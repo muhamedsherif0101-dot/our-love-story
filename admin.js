@@ -128,6 +128,102 @@ const VIDEO_BUCKET = "memory-videos";
     }
   });
 
+
+  let selectedTreePhotoIds = [];
+
+  async function loadTreePhotoChoices() {
+    const holder = $("treePhotoChoices");
+    if (!holder) return;
+    holder.innerHTML = '<p class="loading">Loading memory photos…</p>';
+    try {
+      const [{ data: photos, error: photoError }, { data: setting, error: settingError }] = await Promise.all([
+        db.from("album_photos").select("id,storage_path,album_id").order("sort_order", { ascending: true }),
+        db.from("site_content").select("content_value").eq("content_key", "new_year_tree_photo_ids").maybeSingle()
+      ]);
+      if (photoError) throw photoError;
+      if (settingError) throw settingError;
+      try {
+        const saved = JSON.parse(setting?.content_value || "[]");
+        selectedTreePhotoIds = Array.isArray(saved) ? saved.map(String) : [];
+      } catch (_) { selectedTreePhotoIds = []; }
+
+      const albumNames = new Map(albumsCache.map(album => [String(album.id), album.title]));
+      holder.innerHTML = "";
+      if (!photos?.length) {
+        holder.innerHTML = '<p class="muted arabic" dir="rtl">ارفع صور في ألبوماتك الأول، وبعدها اختار صور الشجرة ❤️</p>';
+        return;
+      }
+      const grid = document.createElement("div");
+      grid.className = "tree-photo-choice-grid";
+      for (const photo of photos) {
+        const label = document.createElement("label");
+        label.className = "tree-photo-choice";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = String(photo.id);
+        checkbox.checked = selectedTreePhotoIds.includes(String(photo.id));
+        const image = document.createElement("img");
+        image.alt = "Memory photo";
+        try {
+          const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(photo.storage_path, 3600);
+          if (signedError) throw signedError;
+          image.src = signed.signedUrl;
+        } catch (error) {
+          image.alt = "Photo preview unavailable";
+        }
+        const caption = document.createElement("span");
+        caption.textContent = albumNames.get(String(photo.album_id)) || "Memory";
+        checkbox.addEventListener("change", () => {
+          const checked = grid.querySelectorAll('input[type="checkbox"]:checked');
+          if (checked.length > 8) {
+            checkbox.checked = false;
+            $("treePhotoStatus").textContent = "اختار 8 صور بالكتير عشان شكل الشجرة يفضل متناسق.";
+            $("treePhotoStatus").className = "message error";
+            return;
+          }
+          selectedTreePhotoIds = Array.from(checked).map(input => input.value);
+          $("treePhotoCount").textContent = selectedTreePhotoIds.length + " / 8 selected";
+          $("treePhotoStatus").textContent = "";
+          $("treePhotoStatus").className = "message";
+        });
+        label.append(checkbox, image, caption);
+        grid.appendChild(label);
+      }
+      holder.appendChild(grid);
+      $("treePhotoCount").textContent = selectedTreePhotoIds.length + " / 8 selected";
+    } catch (error) {
+      console.error("Tree photo choices failed:", error);
+      holder.innerHTML = '<p class="error">Could not load photos for the tree.</p>';
+    }
+  }
+
+  $("saveTreePhotosBtn").addEventListener("click", async () => {
+    const button = $("saveTreePhotosBtn");
+    const status = $("treePhotoStatus");
+    button.disabled = true;
+    status.textContent = "Saving selected photos…";
+    status.className = "message";
+    try {
+      const checked = Array.from($("treePhotoChoices").querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value);
+      if (checked.length > 8) throw new Error("Choose up to 8 photos.");
+      const { error } = await db.from("site_content").upsert({
+        content_key: "new_year_tree_photo_ids",
+        content_value: JSON.stringify(checked)
+      }, { onConflict: "content_key" });
+      if (error) throw error;
+      selectedTreePhotoIds = checked;
+      $("treePhotoCount").textContent = checked.length + " / 8 selected";
+      status.textContent = "Christmas tree photos saved ❤️";
+      status.className = "message success";
+    } catch (error) {
+      console.error(error);
+      status.textContent = error.message || "Could not save the selected photos.";
+      status.className = "message error";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   async function roleFor(userId) {
     const { data, error } = await db.from("user_roles").select("role").eq("user_id",userId).maybeSingle();
     if (error) throw error; return data?.role || null;
