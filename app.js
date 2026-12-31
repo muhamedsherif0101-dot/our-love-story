@@ -188,6 +188,7 @@ function setupLoveLetter() {
         const tile = document.createElement("button");
         tile.type = "button";
         tile.className = "tree-memory-card";
+        tile.draggable = true;
         tile.setAttribute("aria-label", "Add a memory from " + group.title + " to the tree");
         const image = document.createElement("img");
         image.src = photo.url;
@@ -199,6 +200,12 @@ function setupLoveLetter() {
         tile.append(image, hint);
         const place = () => placeMemory(photo, tile);
         tile.addEventListener("click", place);
+        tile.addEventListener("dragstart", event => {
+          event.dataTransfer.setData("text/plain", String(photo.id));
+          event.dataTransfer.effectAllowed = "move";
+          tile.classList.add("is-dragging");
+        });
+        tile.addEventListener("dragend", () => tile.classList.remove("is-dragging"));
         grid.appendChild(tile);
         photo.tile = tile;
       });
@@ -261,6 +268,22 @@ function setupLoveLetter() {
       };
       updateProgress();
     }
+
+    scene.addEventListener("dragover", event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      scene.classList.add("tree-drop-ready");
+    });
+    scene.addEventListener("dragleave", event => {
+      if (!scene.contains(event.relatedTarget)) scene.classList.remove("tree-drop-ready");
+    });
+    scene.addEventListener("drop", event => {
+      event.preventDefault();
+      scene.classList.remove("tree-drop-ready");
+      const photoId = event.dataTransfer.getData("text/plain");
+      const photo = available.find(item => String(item.id) === photoId);
+      if (photo?.tile?.isConnected) placeMemory(photo, photo.tile);
+    });
 
     if (progress) progress.textContent = "اختاري 10 صور من ذكرياتنا.. صورة صورة هتنور الشجرة ✨";
     return { total: targetCount, get complete() { return placed.size >= targetCount; } };
