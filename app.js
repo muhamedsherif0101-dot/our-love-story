@@ -751,25 +751,69 @@ $("albumModal").classList.add("photo-view-mode");
   }
 });
   $("loginForm").addEventListener("submit", async e => {
-    e.preventDefault(); showError("");
-    const { data, error } = await db.auth.signInWithPassword({ email:$("email").value.trim(), password:$("password").value });
-    if (error) { showError("Login failed. Check your email and password."); return; }
-    currentUser = data.user;
+    e.preventDefault();
+    showError("");
+
+    const submitButton = $("loginForm").querySelector('button[type="submit"]');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Entering…";
+    }
+
     try {
+      const { data, error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+
+      if (error) {
+        console.error("Sign-in failed:", error);
+        showError(error.message === "Invalid login credentials"
+          ? "Email or password is incorrect. Please try again."
+          : "Login could not be completed. Please check your connection and try again.");
+        return;
+      }
+
+      if (!data?.user) {
+        showError("Login did not return an account. Please try again.");
+        return;
+      }
+
+      currentUser = data.user;
       const role = await getRole(currentUser.id);
-      if (!["admin","viewer"].includes(role)) { await db.auth.signOut(); showError("This account has no access to this private website."); return; }
+
+      if (!["admin", "viewer"].includes(role)) {
+        await db.auth.signOut();
+        currentUser = null;
+        showError("This account has no access to this private website.");
+        return;
+      }
+
       $("loginModal").classList.remove("visible");
       if (role === "viewer") await sendLolaLoginAlert();
       $("logoutBtn").classList.remove("hidden");
-      if (role === "admin") {
-        const link = document.createElement("a"); link.href = "admin.html"; link.textContent = "Admin Studio"; document.querySelector("nav").prepend(link);
+
+      if (role === "admin" && !document.querySelector('nav a[href="admin.html"]')) {
+        const link = document.createElement("a");
+        link.href = "admin.html";
+        link.textContent = "Admin Studio";
+        document.querySelector("nav").prepend(link);
       }
+
       await loadSiteContent();
       setupLoveLetter();
-await loadLoveLetter();
+      await loadLoveLetter();
       await setupNewYearSurprise(role);
       await loadAlbums();
-    } catch(err) { console.error(err); showError("Could not verify account permissions. Please try again."); }
+    } catch (err) {
+      console.error("Login flow failed:", err);
+      showError("A connection or account-permission error occurred. Please try again.");
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "Enter our world";
+      }
+    }
   });
   $("logoutBtn").addEventListener("click", async () => { await db.auth.signOut(); location.reload(); });
   (async () => {
