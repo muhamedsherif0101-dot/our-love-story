@@ -824,3 +824,31 @@ body.new-year-open { overflow: hidden; }
   .new-year-main-message { margin: 16px 0; padding: 14px 0; }
   .new-year-close { width: 100%; }
 }
+
+/* Christmas tree photo ornaments — rendered only inside the New Year surprise */
+.christmas-tree-holder { width: min(390px, 100%); margin: 24px auto 8px; }
+.new-year-tree-empty { color: #b9aab2; font: 12px "Cairo", sans-serif; }
+.christmas-tree-scene { position: relative; width: 100%; max-width: 350px; height: 390px; margin: 0 auto; }
+.christmas-tree-shape { position: absolute; inset: 32px 10% 8px; }
+.tree-layer { position: absolute; left: 50%; transform: translateX(-50%); display: block; width: 0; height: 0; border-left: solid transparent; border-right: solid transparent; filter: drop-shadow(0 8px 9px #0008); }
+.tree-layer-one { top: 0; border-left-width: 75px; border-right-width: 75px; border-bottom: 112px solid #285a43; }
+.tree-layer-two { top: 70px; border-left-width: 105px; border-right-width: 105px; border-bottom: 145px solid #1d4937; }
+.tree-layer-three { top: 158px; border-left-width: 135px; border-right-width: 135px; border-bottom: 170px solid #163b2d; }
+.tree-trunk { position: absolute; bottom: 0; left: 50%; width: 34px; height: 42px; transform: translateX(-50%); background: linear-gradient(90deg,#694126,#9b6840,#694126); border-radius: 3px; }
+.christmas-tree-star { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 4; color: #f2d68d; font-size: 34px; text-shadow: 0 0 18px #f2d68d99; }
+.christmas-tree-photos { position: absolute; inset: 0; z-index: 3; }
+.tree-photo-ornament { position: absolute; width: 70px; height: 70px; transform: translate(-50%,-50%); padding: 5px; border-radius: 50%; background: linear-gradient(145deg,#f5d995,#a87939); box-shadow: 0 3px 13px #0009,0 0 13px #f4d58a44; }
+.tree-photo-ornament::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 16px; border-left: 1px solid #e8d19c; }
+.tree-photo-ornament img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; border: 2px solid #fff1d1; }
+@media(max-width:600px) {
+  .christmas-tree-scene { height: 350px; transform: scale(.94); transform-origin: top center; margin-bottom: -18px; }
+  .tree-photo-ornament { width: 62px; height: 62px; }
+  .tree-layer-one { border-left-width: 66px; border-right-width: 66px; border-bottom-width: 100px; }
+  .tree-layer-two { top: 64px; border-left-width: 94px; border-right-width: 94px; border-bottom-width: 130px; }
+  .tree-layer-three { top: 145px; border-left-width: 120px; border-right-width: 120px; border-bottom-width: 155px; }
+}
+.tree-photo-choice-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(105px,1fr)); gap:12px; margin:16px 0; }
+.tree-photo-choice { display:flex; flex-direction:column; gap:7px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); cursor:pointer; min-width:0; }
+.tree-photo-choice input { align-self:flex-start; accent-color:var(--pink-strong); width:18px; height:18px; }
+.tree-photo-choice img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:#09090d; }
+.tree-photo-choice span { color:var(--muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
