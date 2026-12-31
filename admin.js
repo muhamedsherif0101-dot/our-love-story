@@ -130,8 +130,10 @@ const VIDEO_BUCKET = "memory-videos";
 
 
   let selectedTreePhotoIds = [];
-  let treeAlbumPhotos = [];
   let treeUploadedPhotos = [];
+  let treeAlbumPage = 0;
+  const TREE_PHOTOS_PER_PAGE = 30;
+  let treePhotoSettingsLoaded = false;
 
   function updateTreePhotoCount() {
     $("treePhotoCount").textContent = selectedTreePhotoIds.length + " / 12 selected";
@@ -175,35 +177,51 @@ const VIDEO_BUCKET = "memory-videos";
     if (!holder) return;
     holder.innerHTML = '<p class="loading">Loading memory photos…</p>';
     try {
-      const [{ data: photos, error: photoError }, { data: setting, error: settingError }] = await Promise.all([
-        db.from("album_photos").select("id,storage_path,album_id").order("sort_order", { ascending: true }),
-        db.from("site_content").select("content_value").eq("content_key", "new_year_tree_photo_ids").maybeSingle()
-      ]);
+      if (!treePhotoSettingsLoaded) {
+        const { data: setting, error: settingError } = await db.from("site_content")
+          .select("content_value").eq("content_key", "new_year_tree_photo_ids").maybeSingle();
+        if (settingError) throw settingError;
+        try {
+          const saved = JSON.parse(setting?.content_value || "[]");
+          selectedTreePhotoIds = Array.isArray(saved) ? saved.map(String).slice(0, 12) : [];
+        } catch (_) { selectedTreePhotoIds = []; }
+        treePhotoSettingsLoaded = true;
+      }
+      const filter = $("treeAlbumFilter");
+      if (filter && !filter.dataset.ready) {
+        for (const album of albumsCache) {
+          const option = document.createElement("option");
+          option.value = String(album.id);
+          option.textContent = album.title;
+          filter.appendChild(option);
+        }
+        filter.dataset.ready = "true";
+      }
+      const albumId = filter?.value || "";
+      let photoQuery = db.from("album_photos")
+        .select("id,storage_path,album_id", { count: "exact" })
+        .order("sort_order", { ascending: true });
+      if (albumId) photoQuery = photoQuery.eq("album_id", albumId);
+      const from = treeAlbumPage * TREE_PHOTOS_PER_PAGE;
+      const to = from + TREE_PHOTOS_PER_PAGE - 1;
+      const { data: photos, count, error: photoError } = await photoQuery.range(from, to);
       if (photoError) throw photoError;
-      if (settingError) throw settingError;
-      try {
-        const saved = JSON.parse(setting?.content_value || "[]");
-        selectedTreePhotoIds = Array.isArray(saved) ? saved.map(String).slice(0, 12) : [];
-      } catch (_) { selectedTreePhotoIds = []; }
 
       const albumNames = new Map(albumsCache.map(album => [String(album.id), album.title]));
-      treeAlbumPhotos = photos || [];
       treeUploadedPhotos = selectedTreePhotoIds.filter(value => value.startsWith("storage:")).map(value => value.slice(8));
+      const pagePhotos = photos || [];
+      const paths = [...pagePhotos.map(photo => photo.storage_path), ...treeUploadedPhotos];
+      const { data: signedRows, error: signedError } = paths.length
+        ? await db.storage.from(BUCKET).createSignedUrls(paths, 3600)
+        : { data: [], error: null };
+      if (signedError) throw signedError;
+      const signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]));
+
       holder.innerHTML = "";
       const grid = document.createElement("div");
       grid.className = "tree-photo-choice-grid";
       holder.appendChild(grid);
-
-      const allTreePaths = [
-        ...treeAlbumPhotos.map(photo => photo.storage_path),
-        ...treeUploadedPhotos
-      ];
-      const { data: signedRows, error: signedError } = allTreePaths.length
-        ? await db.storage.from(BUCKET).createSignedUrls(allTreePaths, 3600)
-        : { data: [], error: null };
-      if (signedError) throw signedError;
-      const signedByPath = new Map((signedRows || []).map(row => [row.path, row.signedUrl]));
-      for (const photo of treeAlbumPhotos) {
+      for (const photo of pagePhotos) {
         const url = signedByPath.get(photo.storage_path);
         if (url) addTreePhotoChoice(String(photo.id), url, albumNames.get(String(photo.album_id)) || "Memory album");
       }
@@ -211,13 +229,31 @@ const VIDEO_BUCKET = "memory-videos";
         const url = signedByPath.get(path);
         if (url) addTreePhotoChoice("storage:" + path, url, "From your gallery");
       }
-      if (!grid.children.length) holder.innerHTML = '<p class="muted arabic" dir="rtl">اختار صور من الألبومات أو ارفع صور من معرض جهازك ❤️</p>';
+      if (!grid.children.length) holder.innerHTML = '<p class="muted arabic" dir="rtl">مفيش صور في الاختيار ده. جرّب ألبوم تاني ❤️</p>';
+
+      const total = count || 0;
+      const pages = Math.max(1, Math.ceil(total / TREE_PHOTOS_PER_PAGE));
+      $("treePhotoPageInfo").textContent = total ? `Page ${treeAlbumPage + 1} of ${pages} · ${total} photos` : "No album photos";
+      $("treePhotoPrevBtn").disabled = treeAlbumPage <= 0;
+      $("treePhotoNextBtn").disabled = treeAlbumPage + 1 >= pages;
       updateTreePhotoCount();
     } catch (error) {
       console.error("Tree photo choices failed:", error);
       holder.innerHTML = '<p class="error">Could not load photos for the tree.</p>';
     }
   }
+
+  $("treeAlbumFilter").addEventListener("change", () => {
+    treeAlbumPage = 0;
+    loadTreePhotoChoices();
+  });
+  $("treePhotoPrevBtn").addEventListener("click", () => {
+    if (treeAlbumPage > 0) { treeAlbumPage--; loadTreePhotoChoices(); }
+  });
+  $("treePhotoNextBtn").addEventListener("click", () => {
+    treeAlbumPage++;
+    loadTreePhotoChoices();
+  });
 
   $("treeGalleryFiles").addEventListener("change", async event => {
     const files = Array.from(event.target.files || []);
@@ -270,7 +306,7 @@ const VIDEO_BUCKET = "memory-videos";
     status.textContent = "Saving selected photos…";
     status.className = "message";
     try {
-      const checked = Array.from($("treePhotoChoices").querySelectorAll('input[type="checkbox"]:checked')).map(input => input.value);
+      const checked = [...new Set(selectedTreePhotoIds)];
       if (checked.length > 12) throw new Error("Choose up to 12 photos.");
       const { error } = await db.from("site_content").upsert({
         content_key: "new_year_tree_photo_ids",
