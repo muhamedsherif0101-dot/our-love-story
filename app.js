@@ -85,7 +85,7 @@ function setupLoveLetter() {
   // New Year 2027 continuation and temporary holiday experience.
   const NY_OPENING_KEY = "new_year_2027_photo_ids";
   const NY_TREE_KEY = "new_year_2027_tree_photo_ids";
-  const NY_SEEN_KEY = "lola_new_year_2027_story_v1";
+  const NY_SEEN_KEY = "lola_new_year_2027_story_v2";
   const NY_MEMORY_CAPTIONS = ["بحبك ❤️","بموت فيكي ❤️","ربنا يخليكي ليا يا حبيبتي ❤️","انتي عمري ❤️","أغلى حاجة عندي ❤️","حياتي كلها ❤️"];
   let nyTreePhotosCache = [];
 
