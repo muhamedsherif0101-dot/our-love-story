@@ -121,18 +121,6 @@ function setupLoveLetter() {
       selected = shuffled.slice(0,10);
     }
 
-    const selectedIds = new Set(selected.map(photo => String(photo.id)));
-    const groups = eligibleAlbums.map(album => {
-      const photos = (album.album_photos || [])
-        .filter(photo => photo.storage_path)
-        .sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-      for (let i=photos.length-1;i>0;i--) {
-        const j=Math.floor(Math.random()*(i+1));
-        [photos[i],photos[j]]=[photos[j],photos[i]];
-      }
-      return photos.map(photo => ({ id:photo.id, path:photo.storage_path, albumTitle:album.title || "Our memories" }));
-    }).filter(group=>group.length);
-
     if (selected.length !== 10) {
       const keep = [...selected];
       const keepIds = new Set(keep.map(photo => String(photo.id)));
@@ -143,6 +131,7 @@ function setupLoveLetter() {
       }
       selected = [...keep, ...extras.slice(0, Math.max(0, 10-keep.length))];
     }
+    if (selected.length !== 10) throw new Error("محتاجين 10 صور على الأقل من غير ألبوم First Day.");
     if(!selected.length) {
       track.innerHTML='<p class="ny-photo-loading" dir="rtl">لسه مفيش صور في ألبوماتنا.. بس أجمل الذكريات لسه جاية ❤️</p>';
       if(progress) progress.textContent="ذكرياتنا دايمًا في قلبي";
