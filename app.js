@@ -232,13 +232,19 @@ function setupLoveLetter() {
       if(button.disabled) return;
       button.disabled=true;
       button.textContent="بنجهز ذكرياتنا...";
-      try { photoCount=await loadNewYearMemories(); }
-      catch(error) {
-        console.error("Could not load New Year memories:",error);
-        const track=$("newYearPhotoTrack");
-        if(track) track.innerHTML='<p class="ny-photo-loading" dir="rtl">حصلت مشكلة وإحنا بنجهز الصور. جربي تاني ❤️</p>';
-      }
+      // Show the memories screen immediately; photo loading must not block the transition.
       setStage("memories");
+      const track=$("newYearPhotoTrack");
+      const progress=$("newYearPhotoProgress");
+      if(track) track.innerHTML='<p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p>';
+      if(progress) progress.textContent="لحظات وذكرياتنا هتظهر ❤️";
+      try {
+        photoCount=await loadNewYearMemories();
+      } catch(error) {
+        console.error("Could not load New Year memories:",error);
+        if(track) track.innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي. حاولي تاني بعد شوية ❤️</p>';
+        if(progress) progress.textContent="حصلت مشكلة في تحميل الصور";
+      }
       startCarousel();
     });
     $("closeNewYearSurprise")?.addEventListener("click",()=>{
