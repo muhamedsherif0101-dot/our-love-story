@@ -131,10 +131,26 @@ const VIDEO_BUCKET = "memory-videos";
 
   // Curated New Year 2027 photo selection. Stored in the existing site_content table.
   const NEW_YEAR_PHOTO_KEY = "new_year_2027_photo_ids";
+  const NY_SEEN_SESSION_KEY = "lola_new_year_2027_seen_photo_ids";
   let nyAdminCandidates = [];
   let nyAdminSelection = [];
   let nyAdminMarked = new Set();
   let nyAdminUsedIds = new Set();
+
+  function loadNewYearSeenIds() {
+    try {
+      const ids = JSON.parse(sessionStorage.getItem(NY_SEEN_SESSION_KEY) || "[]");
+      return new Set(Array.isArray(ids) ? ids.map(String) : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveNewYearSeenIds() {
+    try {
+      sessionStorage.setItem(NY_SEEN_SESSION_KEY, JSON.stringify([...nyAdminUsedIds]));
+    } catch (_) {}
+  }
 
   function shufflePhotos(items) {
     const copy = [...items];
@@ -282,7 +298,9 @@ const VIDEO_BUCKET = "memory-videos";
 
       nyAdminSelection = await signNewYearAdminPhotos(chosen);
       if (nyAdminSelection.length !== 10) throw new Error("بعض الصور لم تفتح. حدّث الصفحة وجرب تاني.");
-      nyAdminUsedIds = new Set(nyAdminSelection.map(photo => String(photo.id)));
+      nyAdminUsedIds = loadNewYearSeenIds();
+      nyAdminSelection.forEach(photo => nyAdminUsedIds.add(String(photo.id)));
+      saveNewYearSeenIds();
       nyAdminMarked.clear();
       renderNewYearAdminPhotos();
       setNewYearAdminStatus(savedIds.length === 10 ? "دي آخر مجموعة محفوظة. تقدر تغيّر أي صورة قبل التثبيت." : "اختار الصور اللي تحب تبدّلها، وبعدها ثبّت المجموعة النهائية.");
@@ -326,8 +344,11 @@ const VIDEO_BUCKET = "memory-videos";
       if (signed.length !== replacements.length) throw new Error("في صور بديلة مقدرناش نفتحها. جرّب مرة تانية.");
       replacements.forEach((item, i) => {
         nyAdminSelection[item.index] = signed[i];
+        // Keep every displayed or previously replaced photo unavailable for the rest
+        // of this editing session, including after a page refresh.
         nyAdminUsedIds.add(String(signed[i].id));
       });
+      saveNewYearSeenIds();
       nyAdminMarked.clear();
       renderNewYearAdminPhotos();
       setNewYearAdminStatus("اتبدّلت الصور المحددة. علّم على صور تانية لو حابب تغيّرها ❤️");
@@ -350,6 +371,7 @@ const VIDEO_BUCKET = "memory-videos";
         content_value: JSON.stringify(nyAdminSelection.map(photo => photo.id))
       }, { onConflict: "content_key" });
       if (error) throw error;
+      try { sessionStorage.removeItem(NY_SEEN_SESSION_KEY); } catch (_) {}
       setNewYearAdminStatus("اتثبتت الصور العشرة بنجاح! لولا هتشوف نفس المجموعة دي ❤️");
     } catch (error) {
       console.error(error);
