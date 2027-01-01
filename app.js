@@ -259,21 +259,30 @@ function setupLoveLetter() {
     document.body.classList.add("new-year-open");
     if(isAdminPreview) overlay.querySelector(".new-year-preview-label")?.classList.remove("hidden");
     const stages=Array.from(overlay.querySelectorAll("[data-ny-stage]"));
-    const setStage=name=>stages.forEach(stage=>{
-      const active=stage.dataset.nyStage===name;
-      stage.hidden=!active;
-      stage.classList.toggle("is-active",active);
-    });
+    const setStage=name=>{
+      stages.forEach(stage=>{
+        const active=stage.dataset.nyStage===name;
+        stage.hidden=!active;
+        stage.classList.toggle("is-active",active);
+      });
+      overlay.scrollTo({top:0,behavior:"instant"});
+    };
     let openingPhotos=[];
     let envelopeOpened=false;
     const closeSurprise=()=>{
       overlay.classList.add("hidden");
       overlay.setAttribute("aria-hidden","true");
       document.body.classList.remove("new-year-open");
+      if(holidayActive) {
+        const siteTree=$("holidayTreeSection");
+        siteTree?.classList.remove("tree-arriving");
+        void siteTree?.offsetWidth;
+        siteTree?.classList.add("tree-arriving");
+      }
       if(!isAdminPreview&&isLola) {
         try { localStorage.setItem(NY_SEEN_KEY,"yes"); } catch(error) { console.warn(error); }
       }
-      if(holidayActive) $("holidayTreeSection")?.scrollIntoView({behavior:"smooth",block:"center"});
+      if(holidayActive) window.setTimeout(()=>$("holidayTreeSection")?.scrollIntoView({behavior:"smooth",block:"center"}),180);
     };
     $("nyStartBtn")?.addEventListener("click",()=>setStage("letter"));
     $("nyEnvelopeBtn")?.addEventListener("click",()=>{
@@ -334,6 +343,7 @@ function setupLoveLetter() {
       }
     });
     $("nyTreeNextBtn")?.addEventListener("click",async()=>{
+      updateNewYearTogetherCounter();
       setStage("six-memories");
       try {
         if(!nyTreePhotosCache.length) nyTreePhotosCache=await signedPhotoSet((await fetchNewYearPhotoSets()).tree);
@@ -343,9 +353,6 @@ function setupLoveLetter() {
         $("nySixPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
       }
     });
-    $("nyCounterNextBtn")?.addEventListener("click",()=>{updateNewYearTogetherCounter();setStage("counter");});
-    $("nyDatesNextBtn")?.addEventListener("click",()=>setStage("dates"));
-    $("nyNotesNextBtn")?.addEventListener("click",()=>setStage("notes"));
     $("closeNewYearSurprise")?.addEventListener("click",closeSurprise);
     updateNewYearTogetherCounter();
     window.setInterval(updateNewYearTogetherCounter,1000);
