@@ -799,3 +799,146 @@ body.new-year-open{overflow:hidden}
  .ny-screen,.ny-letter-paper.is-visible{animation-duration:.01ms!important}
 }
 
+/* New Year 2027 — mobile viewport and photo sizing refinement */
+@media (max-width: 650px) {
+  .new-year-overlay {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: max(8px, env(safe-area-inset-top)) 9px max(8px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ny-experience {
+    width: 100%;
+    min-height: 100%;
+    min-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    height: auto;
+    padding: clamp(14px, 2.8dvh, 24px) 12px;
+    border-radius: 16px;
+    justify-content: center;
+  }
+
+  .ny-screen[data-ny-stage="memories"] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    gap: 0;
+  }
+
+  .ny-screen[data-ny-stage="memories"] .ny-kicker {
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .ny-screen[data-ny-stage="memories"] .ny-section-title {
+    margin-bottom: 5px;
+    font-size: clamp(27px, 7vw, 36px);
+  }
+
+  .ny-screen[data-ny-stage="memories"] > .ny-arabic {
+    margin: 2px 0 0;
+    line-height: 1.7;
+  }
+
+  .ny-photo-rail {
+    flex: 0 1 auto;
+    width: 100%;
+    height: min(34dvh, 260px);
+    max-height: 34dvh;
+    min-height: 150px;
+    margin: 10px auto 5px;
+    padding: 7px 4px 12px;
+    scroll-padding-inline: 12px;
+  }
+
+  .ny-photo-track {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .ny-polaroid,
+  .ny-polaroid:nth-child(even) {
+    display: flex;
+    flex: 0 0 min(58vw, 190px);
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    padding: 8px 8px 0;
+    transform: none;
+  }
+
+  .ny-polaroid-image {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+    display: grid;
+    place-items: center;
+    background: #e9e2d8;
+  }
+
+  .ny-polaroid-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .ny-polaroid-caption {
+    flex: 0 0 30px;
+    min-height: 30px;
+    font-size: 18px;
+  }
+
+  .ny-photo-progress {
+    flex: 0 0 auto;
+    margin: 2px 0 0;
+  }
+
+  .ny-final-button {
+    flex: 0 0 auto;
+    min-height: 46px;
+    margin: 10px auto 0;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: normal;
+  }
+
+  .ny-final-note {
+    flex: 0 0 auto;
+    margin: 6px 0 0;
+  }
+
+  .ny-letter-paper {
+    max-height: 42dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 380px) {
+  .ny-experience {
+    padding-inline: 9px;
+  }
+
+  .ny-photo-rail {
+    height: min(31dvh, 220px);
+    min-height: 135px;
+  }
+
+  .ny-polaroid,
+  .ny-polaroid:nth-child(even) {
+    flex-basis: 62vw;
+  }
+
+  .ny-final-button {
+    font-size: 11px;
+  }
+}
+
