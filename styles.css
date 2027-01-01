@@ -1186,3 +1186,18 @@ body.new-year-open{overflow:hidden}
     width: 70vw !important;
   }
 }
+
+/* Keep every New Year polaroid the same height without cropping photos */
+.ny-polaroid-image {
+  aspect-ratio: 4 / 4.6 !important;
+  height: auto !important;
+  overflow: hidden !important;
+  display: grid !important;
+  place-items: center !important;
+}
+.ny-polaroid-image img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
