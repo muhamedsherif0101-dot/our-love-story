@@ -85,7 +85,6 @@ function setupLoveLetter() {
   // New Year 2027 continuation and temporary holiday experience.
   const NY_OPENING_KEY = "new_year_2027_photo_ids";
   const NY_TREE_KEY = "new_year_2027_tree_photo_ids";
-  const NY_SEEN_KEY = "lola_new_year_2027_story_v3";
   const NY_MEMORY_CAPTIONS = ["بحبك ❤️","بموت فيكي ❤️","ربنا يخليكي ليا يا حبيبتي ❤️","انتي عمري ❤️","أغلى حاجة عندي ❤️","حياتي كلها ❤️"];
   let nyTreePhotosCache = [];
 
@@ -485,12 +484,9 @@ function setupLoveLetter() {
         },remaining);
       }
     }
-    let shouldShow=isAdminPreview || (role==="admin" && holidayActive);
-    if(!shouldShow&&isLola) {
-      let alreadySeen=false;
-      try { alreadySeen=localStorage.getItem(NY_SEEN_KEY)==="yes"; } catch(error) { console.warn(error); }
-      shouldShow=!alreadySeen&&now>=new Date(2026,11,31,23,55,0)&&now<endsAt;
-    }
+    // Show Lola's surprise on every login during the same holiday window
+    // as the site tree and snowfall (Jan 1 through Jan 3, Egypt local time).
+    const shouldShow=isAdminPreview || (role==="admin" && holidayActive) || (isLola && holidayActive);
     // Share one album query and signed-URL set across all three story stages.
     let photoSetsPromise = null;
     let openingPhotosPromise = null;
@@ -553,9 +549,6 @@ function setupLoveLetter() {
         siteTree?.classList.remove("tree-arriving");
         void siteTree?.offsetWidth;
         siteTree?.classList.add("tree-arriving");
-      }
-      if(!isAdminPreview&&isLola) {
-        try { localStorage.setItem(NY_SEEN_KEY,"yes"); } catch(error) { console.warn(error); }
       }
       if(holidayActive) window.setTimeout(()=>$("holidayTreeSection")?.scrollIntoView({behavior:"smooth",block:"center"}),180);
     };
