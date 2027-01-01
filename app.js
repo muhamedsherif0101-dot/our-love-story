@@ -323,31 +323,70 @@ function setupLoveLetter() {
     canvas.className = "holiday-snow-canvas";
     canvas.setAttribute("aria-hidden", "true");
     container.appendChild(canvas);
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) return;
-
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reducedMotion) return;
+    const ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
+    if (!ctx || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
 
     let width = 1, height = 1, frame = 0, lastTime = 0;
     let wind = 0, windTarget = 0, windChangeAt = 0;
+    let paused = false;
     const flakes = [];
-    const countForWidth = () => Math.max(65, Math.min(145, Math.round(width / 7)));
+    const countForWidth = () => Math.max(55, Math.min(105, Math.round(width / 9)));
+
+    // Draw each detailed crystal once, then reuse its tiny canvas sprite.
+    // This avoids hundreds of path + shadow operations on every animation frame.
+    function makeCrystalSprite(depth) {
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = 32;
+      const pen = sprite.getContext("2d");
+      const r = 5.2 + depth * 3.2;
+      pen.translate(16, 16);
+      pen.strokeStyle = "#fffaf4";
+      pen.fillStyle = "#fff";
+      pen.lineWidth = 1.05;
+      pen.lineCap = "round";
+      pen.shadowColor = "#d9edff";
+      pen.shadowBlur = 3;
+      for (let arm = 0; arm < 6; arm++) {
+        const angle = arm * Math.PI / 3;
+        const ex = Math.cos(angle) * r;
+        const ey = Math.sin(angle) * r;
+        pen.beginPath();
+        pen.moveTo(0, 0);
+        pen.lineTo(ex, ey);
+        pen.stroke();
+        for (const fraction of [.5, .76]) {
+          const bx = ex * fraction, by = ey * fraction;
+          const branch = r * .29;
+          for (const side of [-1, 1]) {
+            const branchAngle = angle + side * .78;
+            pen.beginPath();
+            pen.moveTo(bx, by);
+            pen.lineTo(bx + Math.cos(branchAngle) * branch, by + Math.sin(branchAngle) * branch);
+            pen.stroke();
+          }
+        }
+      }
+      pen.beginPath();
+      pen.arc(0, 0, 1, 0, Math.PI * 2);
+      pen.fill();
+      return sprite;
+    }
 
     function makeFlake(randomY = false) {
       const depth = .25 + Math.random() * .75;
       return {
         x: Math.random() * width,
-        y: randomY ? Math.random() * height : -15 - Math.random() * 80,
+        y: randomY ? Math.random() * height : -20 - Math.random() * 90,
         depth,
-        radius: .8 + depth * 2.35,
-        speed: .55 + depth * 1.65 + Math.random() * .65,
-        drift: (Math.random() - .5) * (.25 + depth * .8),
+        size: 1.05 + depth * 1.15,
+        speed: 24 + depth * 37 + Math.random() * 12,
+        drift: (Math.random() - .5) * (7 + depth * 13),
         phase: Math.random() * Math.PI * 2,
-        sway: .35 + Math.random() * 1.1,
+        sway: 7 + Math.random() * 12,
         rotation: Math.random() * Math.PI * 2,
-        spin: (Math.random() - .5) * .018,
-        opacity: .35 + depth * .58
+        spin: (Math.random() - .5) * .55,
+        opacity: .38 + depth * .56,
+        sprite: makeCrystalSprite(depth)
       };
     }
 
@@ -355,7 +394,7 @@ function setupLoveLetter() {
       const rect = container.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = width + "px";
@@ -368,91 +407,57 @@ function setupLoveLetter() {
     resize();
     window.addEventListener("resize", resize, { passive: true });
 
-    function drawCrystal(flake, time) {
-      const r = flake.radius;
-      const shimmer = .82 + Math.sin(time * .0018 + flake.phase) * .18;
-      ctx.save();
-      ctx.translate(flake.x, flake.y);
-      ctx.rotate(flake.rotation);
-      ctx.globalAlpha = flake.opacity * shimmer;
-      ctx.strokeStyle = "#fffaf4";
-      ctx.fillStyle = "#fff";
-      ctx.lineWidth = Math.max(.55, r * .22);
-      ctx.lineCap = "round";
-      ctx.shadowColor = "#d9edff";
-      ctx.shadowBlur = 3 + flake.depth * 7;
-
-      // Six delicate arms with tiny branches make each flake read as ice,
-      // rather than a circular particle.
-      for (let arm = 0; arm < 6; arm++) {
-        const angle = arm * Math.PI / 3;
-        const ex = Math.cos(angle) * r * 1.8;
-        const ey = Math.sin(angle) * r * 1.8;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(ex, ey);
-        ctx.stroke();
-
-        for (const fraction of [.48, .72]) {
-          const bx = Math.cos(angle) * r * 1.8 * fraction;
-          const by = Math.sin(angle) * r * 1.8 * fraction;
-          const branchLength = r * .55 * (1 - fraction * .35);
-          for (const side of [-1, 1]) {
-            const branchAngle = angle + side * .78;
-            ctx.beginPath();
-            ctx.moveTo(bx, by);
-            ctx.lineTo(
-              bx + Math.cos(branchAngle) * branchLength,
-              by + Math.sin(branchAngle) * branchLength
-            );
-            ctx.stroke();
-          }
-        }
-      }
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(.45, r * .23), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
     function animate(now) {
-      if (!document.body.contains(container)) return;
+      if (!document.body.contains(container)) {
+        cancelAnimationFrame(frame);
+        return;
+      }
       if (document.hidden || container.classList.contains("hidden")) {
+        lastTime = 0;
         frame = requestAnimationFrame(animate);
         return;
       }
-      const delta = Math.min(40, now - (lastTime || now));
+      const delta = lastTime ? Math.min(.05, (now - lastTime) / 1000) : 1 / 60;
       lastTime = now;
-      const step = delta / 16.67;
       if (now > windChangeAt) {
-        windTarget = (Math.random() - .5) * 1.15;
-        windChangeAt = now + 2600 + Math.random() * 4200;
+        windTarget = (Math.random() - .5) * 18;
+        windChangeAt = now + 3200 + Math.random() * 3800;
       }
-      wind += (windTarget - wind) * .006 * step;
+      wind += (windTarget - wind) * (1 - Math.exp(-1.8 * delta));
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < flakes.length; i++) {
         const flake = flakes[i];
-        flake.phase += .012 * step;
-        flake.rotation += flake.spin * step;
+        flake.phase += delta * .8;
+        flake.rotation += flake.spin * delta;
         flake.x += (wind * flake.depth + flake.drift +
-          Math.sin(flake.phase) * flake.sway * .16) * step;
-        flake.y += flake.speed * step;
-        if (flake.x < -24) flake.x = width + 20;
-        if (flake.x > width + 24) flake.x = -20;
-        if (flake.y > height + 24) {
+          Math.sin(flake.phase) * flake.sway) * delta;
+        flake.y += flake.speed * delta;
+        if (flake.x < -30) flake.x = width + 25;
+        if (flake.x > width + 30) flake.x = -25;
+        if (flake.y > height + 30) {
           flakes[i] = makeFlake(false);
           continue;
         }
-        drawCrystal(flake, now);
+        const size = flake.size * 8;
+        ctx.save();
+        ctx.globalAlpha = flake.opacity;
+        ctx.translate(flake.x, flake.y);
+        ctx.rotate(flake.rotation);
+        ctx.drawImage(flake.sprite, -size / 2, -size / 2, size, size);
+        ctx.restore();
       }
       frame = requestAnimationFrame(animate);
     }
 
     frame = requestAnimationFrame(animate);
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) cancelAnimationFrame(frame);
-      else { lastTime = 0; frame = requestAnimationFrame(animate); }
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        lastTime = 0;
+      } else if (!paused) {
+        frame = requestAnimationFrame(animate);
+      }
     });
   }
 
