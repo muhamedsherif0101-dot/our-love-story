@@ -1265,7 +1265,6 @@ body.new-year-open{overflow:hidden}
 .holiday-tree-photos .tree-photo-ornament{width:clamp(62px,16vw,78px);height:94px}
 .holiday-tree-gifts{bottom:0}
 .holiday-effects{position:fixed;z-index:12;inset:0;overflow:hidden;pointer-events:none}
-.holiday-effects>.firework,.holiday-snow{display:none!important}
 .holiday-snow-canvas{
   position:absolute;
   z-index:2;
@@ -1295,7 +1294,7 @@ body.new-year-open{overflow:hidden}
  .firework{width:92px;height:92px}
 }
 @media(prefers-reduced-motion:reduce){
- .holiday-snow,.firework,.ny-tree-star,.holiday-tree-star,.tree-photo-ornament{animation:none!important}
+ .ny-tree-star,.holiday-tree-star,.tree-photo-ornament{animation:none!important}
 }
 
 
