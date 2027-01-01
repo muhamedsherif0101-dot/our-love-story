@@ -1320,7 +1320,7 @@ body.new-year-open{overflow:hidden}
 }
 .fw-two,.fw-four{
   right:2%;
-  animation:fireworkLaunchRight 5.4s ease-in infinite;
+  animation:fireworkLaunchRight 4.8s ease-in infinite;
 }
 .fw-one{--fw-y:27%;animation-delay:.2s}
 .fw-two{--fw-y:43%;animation-delay:1.8s}
