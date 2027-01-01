@@ -128,41 +128,40 @@ function setupLoveLetter() {
     const { data, error } = await db.storage.from(BUCKET).createSignedUrls(photos.map(photo=>photo.path),3600);
     if(error) throw error;
     const urls=new Map((data||[]).filter(row=>row.signedUrl).map(row=>[row.path,row.signedUrl]));
-    return photos.filter(photo=>urls.has(photo.path)).map(photo=>({...photo,url:urls.get(photo.path)}));
+    const signed=photos.filter(photo=>urls.has(photo.path)).map(photo=>({...photo,url:urls.get(photo.path)}));
+    if(signed.length!==photos.length) throw new Error("في صور مش متاحة دلوقتي. راجع اختيار الصور من الأدمن.");
+    return signed;
   }
 
-  // Download and decode each image before its story stage is shown.
+  // Do not advance to the next photo stage until every image has loaded and decoded.
+  // Failed images reject the preload instead of silently pretending the set is ready.
   async function preloadPhotoImages(photos) {
-    await Promise.all(photos.map(photo => new Promise(resolve => {
+    await Promise.all(photos.map(photo => new Promise((resolve,reject) => {
       const image = new Image();
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        window.clearTimeout(timeout);
-        resolve(photo);
+      let settled = false;
+      const finish = (error) => {
+        if(settled) return;
+        settled = true;
+        if(error) reject(error);
+        else resolve(photo);
       };
-      // A slow or stalled image must never block the whole surprise.
-      const timeout = window.setTimeout(finish, 10000);
       image.decoding = "async";
       image.loading = "eager";
-      image.onload = () => {
-        if (image.decode) {
-          Promise.race([
-            image.decode().catch(() => {}),
-            new Promise(done => window.setTimeout(done, 1200))
-          ]).then(finish);
+      const decode = () => {
+        if(!image.naturalWidth) {
+          finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
+          return;
+        }
+        if(typeof image.decode === "function") {
+          image.decode().then(()=>finish()).catch(()=>finish());
         } else finish();
       };
-      image.onerror = finish;
+      image.onload = decode;
+      image.onerror = () => finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
       image.src = photo.url;
-      if (image.complete) {
-        if (image.naturalWidth && image.decode) {
-          Promise.race([
-            image.decode().catch(() => {}),
-            new Promise(done => window.setTimeout(done, 1200))
-          ]).then(finish);
-        } else finish();
+      if(image.complete) {
+        if(image.naturalWidth) decode();
+        else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
       }
     })));
     return photos;
@@ -294,16 +293,15 @@ function setupLoveLetter() {
     let openingPreloadPromise = null;
     let treePhotosPromise = null;
     const getPhotoSets = () => photoSetsPromise ||= fetchNewYearPhotoSets();
-    // Return signed opening URLs immediately so the ten photos can render.
-    // Their background preload is tracked separately and has a timeout per image.
     const getOpeningPhotos = () => openingPhotosPromise ||= (async () => {
       const sets = await getPhotoSets();
       return signedPhotoSet(sets.opening);
     })();
+    // Strict priority: all ten opening images must finish loading and decoding
+    // before any of the six tree images are requested.
     const getOpeningPreload = () => openingPreloadPromise ||= getOpeningPhotos()
       .then(photos => preloadPhotoImages(photos));
     const getTreePhotos = () => treePhotosPromise ||= (async () => {
-      // Keep the agreed priority, but never let a stalled image freeze the story.
       if (shouldShow) await getOpeningPreload();
       const sets = await getPhotoSets();
       const photos = await signedPhotoSet(sets.tree);
@@ -374,12 +372,11 @@ function setupLoveLetter() {
       button.textContent="بنجهز ذكرياتنا...";
       setStage("memories");
       try {
-        openingPhotos=await getOpeningPhotos();
-        // Show the ten signed photos immediately; preload completion only gates
-        // the lower-priority tree set, never the visible opening stage.
+        // Wait for all ten images to be genuinely ready before showing the set.
+        openingPhotos=await getOpeningPreload();
         await loadOpeningMemories(openingPhotos);
-        getOpeningPreload()
-          .then(() => getTreePhotos())
+        // Only now begin downloading and decoding the six tree photos.
+        getTreePhotos()
           .then(showHolidayTree)
           .catch(error => console.error("Tree photo preloading error:", error));
       } catch(error) {
