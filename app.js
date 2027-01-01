@@ -164,42 +164,56 @@ function setupLoveLetter() {
     return signed;
   }
 
-  // Preload each image to a real network-complete state. Decoding is best-effort
-  // and must never hold the whole story hostage after the browser has loaded it.
+  // Keep preload images attached to the document while Safari downloads them.
+  // Reuse the exact loaded image elements later so the story never waits for a
+  // second image request when the photos are displayed.
   async function preloadPhotoImages(photos) {
-    await Promise.all(photos.map(photo => new Promise((resolve,reject) => {
-      const image = new Image();
-      let settled = false;
-      const finish = error => {
-        if(settled)return;
-        settled=true;
-        clearTimeout(timeout);
-        if(error)reject(error);
-        else resolve(photo);
-      };
-      const timeout=window.setTimeout(()=>{
-        if(image.complete&&image.naturalWidth)finish();
-        else finish(new Error("تحميل صورة استغرق وقت طويل. راجع اتصال الإنترنت وجرب تاني."));
-      },30000);
-      image.decoding="async";
-      image.loading="eager";
-      image.onload=()=>{
-        if(!image.naturalWidth){
-          finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
-          return;
-        }
-        // The image is downloaded; decoding is intentionally non-blocking.
-        if(typeof image.decode==="function") image.decode().catch(()=>{});
-        finish();
-      };
-      image.onerror=()=>finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
-      image.src=photo.url;
-      if(image.complete){
-        if(image.naturalWidth)finish();
-        else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
-      }
-    })));
-    return photos;
+    const holder=document.createElement("div");
+    holder.setAttribute("aria-hidden","true");
+    holder.style.cssText="position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;";
+    document.body.appendChild(holder);
+    try {
+      await Promise.all(photos.map(photo => new Promise((resolve,reject) => {
+        const image=document.createElement("img");
+        let settled=false;
+        let timeout=null;
+        let poll=null;
+        const finish=error=>{
+          if(settled)return;
+          settled=true;
+          if(timeout!==null)window.clearTimeout(timeout);
+          if(poll!==null)window.clearInterval(poll);
+          if(error)reject(error);
+          else {
+            photo.preloadedImage=image;
+            resolve(photo);
+          }
+        };
+        const checkComplete=()=>{
+          if(!image.complete)return;
+          if(image.naturalWidth>0)finish();
+          else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
+        };
+        timeout=window.setTimeout(()=>{
+          checkComplete();
+          if(!settled)finish(new Error("تحميل صورة استغرق وقت طويل. راجع اتصال الإنترنت وجرب تاني."));
+        },30000);
+        poll=window.setInterval(checkComplete,150);
+        image.decoding="async";
+        image.loading="eager";
+        image.onload=()=>{
+          if(image.naturalWidth>0)finish();
+          else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
+        };
+        image.onerror=()=>finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
+        holder.appendChild(image);
+        image.src=photo.url;
+        checkComplete();
+      })));
+      return photos;
+    } finally {
+      holder.remove();
+    }
   }
 
   function makeTreeOrnaments(photos, className, interactive=false) {
@@ -225,11 +239,13 @@ function setupLoveLetter() {
       ornament.style.setProperty("--tree-y",positions[index].y+"%");
       ornament.style.setProperty("--tree-angle",positions[index].angle+"deg");
       ornament.style.setProperty("--tree-delay",interactive?"0s":(index*.22)+"s");
-      const image=document.createElement("img");
-      image.src=photo.url;
+      const image=photo.preloadedImage
+        ? photo.preloadedImage.cloneNode(false)
+        : document.createElement("img");
       image.alt="Our memory";
       image.loading="eager";
       image.decoding="async";
+      if(!photo.preloadedImage)image.src=photo.url;
       ornament.appendChild(image);
       holder.appendChild(ornament);
     });
@@ -246,11 +262,13 @@ function setupLoveLetter() {
       card.className=captions ? "ny-polaroid ny-six-memory-card" : "ny-polaroid";
       const frame=document.createElement("div");
       frame.className="ny-polaroid-image";
-      const image=document.createElement("img");
-      image.src=photo.url;
+      const image=photo.preloadedImage
+        ? photo.preloadedImage.cloneNode(false)
+        : document.createElement("img");
       image.alt="A memory from "+photo.albumTitle;
       image.loading="eager";
       image.decoding="async";
+      if(!photo.preloadedImage)image.src=photo.url;
       frame.appendChild(image);
       const caption=document.createElement("div");
       caption.className="ny-polaroid-caption";
