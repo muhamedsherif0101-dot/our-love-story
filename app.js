@@ -85,7 +85,7 @@ function setupLoveLetter() {
   // New Year 2027 continuation and temporary holiday experience.
   const NY_OPENING_KEY = "new_year_2027_photo_ids";
   const NY_TREE_KEY = "new_year_2027_tree_photo_ids";
-  const NY_SEEN_KEY = "lola_new_year_2027_story_v2";
+  const NY_SEEN_KEY = "lola_new_year_2027_story_v3";
   const NY_MEMORY_CAPTIONS = ["بحبك ❤️","بموت فيكي ❤️","ربنا يخليكي ليا يا حبيبتي ❤️","انتي عمري ❤️","أغلى حاجة عندي ❤️","حياتي كلها ❤️"];
   let nyTreePhotosCache = [];
 
@@ -485,7 +485,7 @@ function setupLoveLetter() {
         },remaining);
       }
     }
-    let shouldShow=isAdminPreview;
+    let shouldShow=isAdminPreview || (role==="admin" && holidayActive);
     if(!shouldShow&&isLola) {
       let alreadySeen=false;
       try { alreadySeen=localStorage.getItem(NY_SEEN_KEY)==="yes"; } catch(error) { console.warn(error); }
