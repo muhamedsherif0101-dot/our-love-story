@@ -243,13 +243,13 @@ function setupLoveLetter() {
       ornament.style.setProperty("--tree-y",positions[index].y+"%");
       ornament.style.setProperty("--tree-angle",positions[index].angle+"deg");
       ornament.style.setProperty("--tree-delay",interactive?"0s":(index*.22)+"s");
-      // Move the already-downloaded image node into its card. Cloning can
-      // trigger another image request/decoding pass on some mobile browsers.
-      const image=photo.preloadedImage || document.createElement("img");
+      // Keep the preloaded source image intact; use a display element for
+      // the ornament so moving DOM nodes cannot disturb the cached image.
+      const image=document.createElement("img");
       image.alt="Our memory";
       image.loading="eager";
       image.decoding="async";
-      if(!photo.preloadedImage)image.src=photo.url;
+      image.src=photo.url;
       ornament.appendChild(image);
       holder.appendChild(ornament);
     });
