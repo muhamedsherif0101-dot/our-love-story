@@ -942,3 +942,27 @@ body.new-year-open{overflow:hidden}
   }
 }
 
+/* Anchor the New Year photo rail at the Arabic reading edge */
+.new-year-overlay { overflow-x: hidden; }
+.ny-experience, .ny-screen[data-ny-stage="memories"] { min-width: 0; max-width: 100%; }
+.ny-screen[data-ny-stage="memories"] { overflow: hidden; }
+.ny-photo-rail {
+  direction: rtl;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 10px;
+}
+.ny-photo-track {
+  direction: rtl;
+  justify-content: flex-start;
+  margin-inline-start: 0;
+}
+.ny-polaroid { scroll-snap-align: start; }
+@media (max-width: 650px) {
+  .ny-photo-rail { direction: rtl; }
+  .ny-photo-track { direction: rtl; }
+}
+
