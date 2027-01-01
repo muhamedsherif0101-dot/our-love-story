@@ -1539,3 +1539,270 @@ body.new-year-open{overflow:hidden}
   animation-delay:var(--tree-delay,0s);
   will-change:transform,opacity;
 }
+
+
+/* Natural layered fir tree, warm branch lights and Santa gift interaction */
+.ny-real-tree{
+  isolation:isolate;
+  width:min(360px,84vw);
+  height:430px;
+  filter:drop-shadow(0 22px 20px #0009);
+}
+.ny-real-tree:before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:24px 0 40px;
+  background:
+    radial-gradient(ellipse at 50% 8%,#6c9b61 0 4%,transparent 33%),
+    repeating-linear-gradient(112deg,transparent 0 7px,#c0d49a18 8px 9px,transparent 10px 15px);
+  clip-path:polygon(50% 0,58% 9%,64% 17%,72% 27%,80% 38%,88% 50%,96% 63%,100% 75%,94% 78%,100% 88%,89% 91%,96% 100%,4% 100%,11% 91%,0 88%,6% 78%,0 75%,4% 63%,12% 50%,20% 38%,28% 27%,36% 17%,42% 9%);
+  opacity:.9;
+}
+.ny-tree-layer{
+  left:50%;
+  width:100%;
+  height:100%;
+  transform:translateX(-50%);
+  clip-path:polygon(50% 0,57% 8%,54% 12%,65% 18%,60% 21%,73% 29%,67% 32%,82% 41%,75% 45%,91% 54%,83% 58%,100% 70%,89% 73%,98% 85%,86% 87%,94% 100%,6% 100%,14% 87%,2% 85%,11% 73%,0 70%,17% 58%,9% 54%,25% 45%,18% 41%,33% 32%,27% 29%,40% 21%,35% 18%,46% 12%,43% 8%);
+  background:
+    radial-gradient(ellipse at 50% 13%,#65965d 0 4%,transparent 34%),
+    radial-gradient(ellipse at 22% 70%,#39764a 0 8%,transparent 40%),
+    radial-gradient(ellipse at 80% 74%,#0a2919 0 13%,transparent 43%),
+    repeating-linear-gradient(155deg,transparent 0 11px,#a9c68b1c 12px 13px,transparent 14px 20px),
+    linear-gradient(100deg,#071e14 0%,#1c4b2c 23%,#39794a 46%,#174329 70%,#061b12 100%);
+  filter:drop-shadow(0 9px 7px #0009);
+}
+.ny-tree-layer:after{
+  content:"";
+  position:absolute;
+  inset:8% 5% 3%;
+  background:
+    repeating-linear-gradient(155deg,transparent 0 8px,#c5d8a21b 9px 10px,transparent 11px 16px),
+    linear-gradient(155deg,#ffffff20,transparent 37%,#0006 88%);
+  clip-path:inherit;
+}
+.ny-tree-layer.layer-one{z-index:4;top:34px;width:58%;height:125px}
+.ny-tree-layer.layer-two{z-index:3;top:91px;width:78%;height:158px}
+.ny-tree-layer.layer-three{z-index:2;top:158px;width:96%;height:176px}
+.ny-tree-layer.layer-four{z-index:1;top:235px;width:100%;height:170px}
+.ny-tree-trunk{z-index:0}
+.ny-tree-garland{
+  z-index:6;
+  inset:60px 3px 62px;
+  border:0;
+  border-radius:0;
+  opacity:1;
+  clip-path:none;
+  background:
+    radial-gradient(circle at 19% 19%,#fff2b4 0 2px,transparent 4px),
+    radial-gradient(circle at 77% 32%,#ffe7a0 0 2px,transparent 4px),
+    radial-gradient(circle at 35% 48%,#fff0b0 0 2px,transparent 4px),
+    radial-gradient(circle at 82% 67%,#ffe8a4 0 2px,transparent 4px),
+    radial-gradient(circle at 50% 83%,#fff2b4 0 2px,transparent 4px);
+  filter:drop-shadow(0 0 5px #ffd878);
+  pointer-events:none;
+}
+.ny-tree-garland:before,.ny-tree-garland:after,
+.ny-tree-garland i{
+  content:"";
+  position:absolute;
+  left:8%;
+  width:84%;
+  height:42%;
+  border-bottom:2px solid #e8c779;
+  border-radius:0 0 50% 50%;
+  background:
+    radial-gradient(circle,#fff1b4 0 2px,transparent 3.6px) 0 100%/28px 24px repeat-x;
+  filter:drop-shadow(0 0 4px #f8d98d);
+}
+.ny-tree-garland:before{top:8%;transform:rotate(8deg)}
+.ny-tree-garland:after{top:38%;transform:rotate(-7deg)}
+.ny-tree-garland i:nth-child(1){top:23%;transform:rotate(-3deg)}
+.ny-tree-garland i:nth-child(2){top:54%;transform:rotate(7deg)}
+.ny-tree-garland i:nth-child(3){top:70%;transform:rotate(-4deg)}
+.ny-tree-garland i{animation:nyWarmLights 2.4s ease-in-out infinite alternate}
+@keyframes nyWarmLights{from{opacity:.58;filter:drop-shadow(0 0 2px #f8d98d)}to{opacity:1;filter:drop-shadow(0 0 8px #ffe7a0)}}
+.tree-photo-pending{opacity:0;visibility:hidden;animation:none!important}
+.tree-photo-revealed{
+  visibility:visible;
+  animation:nyGiftPhotoTravel .95s cubic-bezier(.18,.78,.2,1) both!important;
+}
+@keyframes nyGiftPhotoTravel{
+  0%{left:50%;top:100%;opacity:0;transform:translate(-50%,-50%) scale(.12) rotate(0)}
+  24%{opacity:1}
+  70%{transform:translate(-50%,-50%) scale(1.1) rotate(0)}
+  100%{left:var(--tree-x);top:var(--tree-y);opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--tree-angle,0deg))}
+}
+.ny-photo-gift{
+  appearance:none;
+  display:block;
+  width:112px;
+  height:100px;
+  padding:0;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.ny-photo-gift:focus-visible{outline:2px solid #ffe5a0;outline-offset:5px;border-radius:12px}
+.ny-gift-box{
+  left:7px;right:7px;bottom:5px;height:55px;
+  border:2px solid #f1d79a;
+  border-radius:7px 7px 10px 10px;
+  background:linear-gradient(90deg,#741c35 0%,#bd3c56 28%,#e05d6c 50%,#9b2543 76%,#68182f 100%);
+  box-shadow:inset 0 5px 10px #ffffff22,inset 0 -8px 12px #36081888,0 9px 15px #0008;
+}
+.ny-gift-box:after{
+  left:44%;width:13px;
+  background:linear-gradient(90deg,#a9793b,#ffe4a0 45%,#c2944f);
+}
+.ny-gift-lid{
+  left:0;top:36px;width:112px;height:16px;
+  border:2px solid #f5dda4;border-radius:5px;
+  background:linear-gradient(90deg,#9e7438,#f6d58e 45%,#bd914c);
+  transform-origin:8% 100%;
+  box-shadow:0 4px 8px #0006;
+}
+.ny-photo-gift.is-open .ny-gift-lid{transform:translate(-7px,-18px) rotate(-32deg)}
+.ny-gift-ribbon{
+  left:48px;top:20px;width:17px;height:18px;
+  border:4px solid #ffe2a0;border-radius:50% 50% 0 50%;
+  filter:drop-shadow(0 0 3px #fff0b0);
+}
+.ny-santa-hat{
+  position:absolute;z-index:6;left:31px;top:0;width:50px;height:30px;
+  background:linear-gradient(145deg,#e64c55,#9e172f);
+  clip-path:polygon(0 100%,14% 44%,45% 4%,78% 0,100% 100%);
+  transform:rotate(-7deg);
+  filter:drop-shadow(0 3px 3px #0008);
+}
+.ny-santa-hat:before{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:8px;
+  border-radius:8px;background:#fff4e8;
+}
+.ny-santa-hat:after{
+  content:"";position:absolute;right:-3px;top:-1px;width:11px;height:11px;
+  border-radius:50%;background:#fff8ed;box-shadow:0 0 8px #fff;
+}
+.ny-santa-face{
+  position:absolute;z-index:7;left:39px;top:28px;width:34px;height:29px;
+  border-radius:45% 45% 48% 48%;background:#f4c69e;
+  border:1px solid #a66b4b;box-shadow:inset 0 -3px 0 #e3aa83;
+}
+.ny-santa-face:before{
+  content:"";position:absolute;left:-4px;right:-4px;bottom:-5px;height:15px;
+  border-radius:5px 5px 15px 15px;background:#fff8ed;
+  box-shadow:0 -3px 0 #fff;
+}
+.ny-santa-face:after{
+  content:"";position:absolute;left:14px;bottom:1px;width:7px;height:7px;
+  border-radius:50%;background:#fff;
+}
+.ny-santa-face i,.ny-santa-face b{
+  position:absolute;z-index:2;top:10px;width:3px;height:3px;border-radius:50%;background:#38251f;
+}
+.ny-santa-face i{left:9px}.ny-santa-face b{right:9px}
+.ny-gift-tap-hint{
+  position:absolute;left:50%;bottom:-19px;transform:translateX(-50%);
+  width:max-content;color:#f3dca9;font:11px "Cairo",sans-serif;
+  text-shadow:0 2px 5px #000;
+}
+.ny-photo-gift:disabled{cursor:default;opacity:.8}
+.ny-photo-gift.is-finished .ny-gift-tap-hint{display:none}
+.ny-tree-stage{padding-bottom:26px}
+.ny-tree-stage .ny-tree-gifts{bottom:0}
+.ny-tree-stage .ny-real-tree-wrap{padding-bottom:118px}
+.ny-tree-stage .ny-photo-gift{bottom:0}
+.ny-tree-stage #nyTreeNextBtn[hidden]{display:none!important}
+
+/* Let the whole surprise page scroll on phones; avoid a trapped inner gallery. */
+.new-year-overlay{
+  display:block;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+  padding: max(10px,env(safe-area-inset-top)) 10px max(18px,env(safe-area-inset-bottom));
+}
+.ny-experience{
+  width:min(900px,100%);
+  min-height:calc(100dvh - 30px);
+  height:auto;
+  margin:0 auto;
+  justify-content:flex-start;
+}
+.ny-screen[data-ny-stage="six-memories"]{
+  max-height:none;
+  overflow:visible;
+  min-height:0;
+  padding-bottom:22px;
+}
+#nySixPhotoRail{
+  width:100%;
+  max-height:none;
+  height:auto;
+  overflow:visible;
+  padding:4px 4px 14px;
+  touch-action:pan-y;
+}
+#nySixPhotoTrack{overflow:visible}
+#nySixPhotoTrack .ny-polaroid{flex-shrink:0}
+@media(max-width:650px){
+  .new-year-overlay{
+    display:block;
+    height:100dvh;
+    min-height:100dvh;
+    padding: max(7px,env(safe-area-inset-top)) 7px max(14px,env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  .ny-experience{
+    min-height:calc(100dvh - max(7px,env(safe-area-inset-top)) - 14px);
+    padding:20px 13px 26px;
+    border-radius:16px;
+    justify-content:flex-start;
+  }
+  .ny-tree-stage{padding:8px 0 28px}
+  .ny-real-tree-wrap{width:100%;max-width:380px;margin:10px auto 0;padding-bottom:128px}
+  .ny-real-tree{width:min(330px,88vw);height:390px}
+  .ny-photo-gift{transform:translateX(-50%) scale(.92);transform-origin:top center}
+  .ny-tree-stage .ny-tree-gifts{bottom:0}
+  .ny-screen[data-ny-stage="six-memories"]{
+    display:flex;
+    width:100%;
+    max-height:none;
+    height:auto;
+    min-height:0;
+    overflow:visible;
+    justify-content:flex-start;
+    padding-bottom:28px;
+  }
+  #nySixPhotoRail{
+    flex:none;
+    width:100%;
+    max-height:none;
+    min-height:0;
+    height:auto;
+    margin:10px auto 8px;
+    overflow:visible;
+  }
+  #nySixPhotoTrack{
+    display:flex;
+    width:100%;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+  }
+  #nySixPhotoTrack .ny-polaroid{
+    width:min(100%,420px);
+    max-width:100%;
+    height:auto;
+    flex:0 0 auto;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .ny-tree-garland i{animation:none!important}
+  .tree-photo-revealed{animation:none!important;opacity:1;visibility:visible}
+}
