@@ -123,30 +123,47 @@
   </div>
 
 
-  <!-- Independent New Year + first anniversary surprise -->
-  <section id="newYearSurprise" class="new-year-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="newYearTitle">
-    <div class="new-year-sparkles" aria-hidden="true">✦　·　♡　✧　·　✦　♡　·　✧</div>
-    <div class="new-year-card">
+  <!-- New Year 2027 story for Lola -->
+  <section id="newYearSurprise" class="new-year-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Happy New Year Lola">
+    <div class="ny-starfield" aria-hidden="true"></div>
+    <div class="ny-experience">
       <div class="new-year-preview-label hidden">ADMIN PREVIEW · REAL SURPRISE NOT USED</div>
-      <div class="new-year-kicker">OUR FIRST ANNIVERSARY · A TREE FULL OF MEMORIES</div>
-      <div class="new-year-heart" aria-hidden="true">♡</div>
-      <h2 id="newYearTitle">To another year<br><em>of us.</em></h2>
-      <p class="new-year-arabic" dir="rtl">[رسالتك هنا]</p>
-      <p class="new-year-arabic new-year-main-message" dir="rtl">[اكتب رسالتك هنا]</p>
-      <div class="tree-workshop">
-        <div class="tree-workshop-stage">
-          <div id="christmasTree" class="christmas-tree-holder" aria-label="Our special memories on a Christmas tree"></div>
-          <p id="treeProgress" class="tree-progress" dir="rtl">بنجهزلك ذكرياتنا ❤️</p>
+      <section class="ny-screen is-active" data-ny-stage="welcome">
+        <p class="ny-kicker">A NEW CHAPTER · JUST FOR YOU</p>
+        <div class="ny-gold-heart" aria-hidden="true">♡</div>
+        <h1 class="ny-welcome-title">Happy New Year<br><span>Lola 😘</span></h1>
+        <div class="ny-year">2027</div>
+        <p class="ny-arabic" dir="rtl">كل سنة وإنتي أجمل حاجة في حياتي ❤️</p>
+        <button id="nyStartBtn" class="ny-gold-button" type="button">كمّلي المفاجأة ♡</button>
+      </section>
+      <section class="ny-screen" data-ny-stage="letter" hidden>
+        <p class="ny-kicker">A LITTLE SOMETHING FROM MY HEART</p>
+        <h2 class="ny-section-title">A Letter For You</h2>
+        <button id="nyEnvelopeBtn" class="ny-envelope-trigger" type="button" aria-label="افتحي جوابك يا لولا">
+          <span class="ny-envelope">
+            <span class="ny-letter-peek"></span><span class="ny-envelope-back"></span>
+            <span class="ny-envelope-front"></span><span class="ny-envelope-flap"></span>
+            <span class="ny-envelope-seal">♥</span>
+          </span>
+          <span class="ny-envelope-hint">افتحي جوابك يا لولا</span>
+        </button>
+        <article id="nyLetter" class="ny-letter-paper" hidden>
+          <div class="ny-letter-heading">To My Lola ♡</div>
+          <p dir="rtl">يا لولا، سنة جديدة بتبدأ، وأجمل حاجة فيها إنك لسه معايا. كل ذكرى بينا بتفكرني قد إيه وجودك بيخلّي أيامي أحلى. نفسي نفضل نختار بعض ونعيش حكايات أجمل كل سنة. بحبك ❤️</p>
+          <button id="nyMemoriesBtn" class="ny-gold-button" type="button">يلا نفتكر أحلى لحظاتنا ♡</button>
+        </article>
+      </section>
+      <section class="ny-screen" data-ny-stage="memories" hidden>
+        <p class="ny-kicker">EVERY PICTURE HOLDS A LITTLE PIECE OF US</p>
+        <h2 class="ny-section-title">Our Memories <span>♡</span></h2>
+        <p class="ny-arabic" dir="rtl">عشر صور.. وعشر حكايات من أجمل لحظاتنا سوا</p>
+        <div id="newYearPhotoRail" class="ny-photo-rail" aria-label="ذكرياتنا بالصور">
+          <div id="newYearPhotoTrack" class="ny-photo-track"><p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p></div>
         </div>
-        <div class="tree-workshop-library">
-          <p class="tree-workshop-instruction" dir="rtl">اختاري صور من كل ألبوم، واسحبيها للشجرة أو اضغطي عليها عشان تتعلق بأنيميشن ✨</p>
-          <div id="treePhotoLibrary" class="tree-photo-library" aria-live="polite"></div>
-        </div>
-      </div>
-      <div class="new-year-divider"><span>✦</span><span>2027</span><span>✦</span></div>
-      <p class="new-year-footer" dir="rtl"></p>
-      <button id="closeNewYearSurprise" class="new-year-close" type="button">ابدئي سنة جديدة معايا ♡</button>
-      <div class="new-year-signature">FOREVER YOURS</div>
+        <p id="newYearPhotoProgress" class="ny-photo-progress" dir="rtl">ذكرياتنا ❤️</p>
+        <button id="closeNewYearSurprise" class="ny-gold-button ny-final-button" type="button">موافقة ندخل 2027 مع بعض؟</button>
+        <p class="ny-final-note" dir="rtl">وأجمل حكاية لسه جاية ❤️</p>
+      </section>
     </div>
   </section>
 
