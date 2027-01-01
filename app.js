@@ -170,52 +170,57 @@ function setupLoveLetter() {
   async function preloadPhotoImages(photos) {
     const holder=document.createElement("div");
     holder.setAttribute("aria-hidden","true");
-    holder.style.cssText="position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;";
+    holder.style.cssText="position:fixed;left:-10000px;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;";
     document.body.appendChild(holder);
-    try {
-      await Promise.all(photos.map(photo => new Promise((resolve,reject) => {
+    const preloadOne=photo=>new Promise((resolve,reject)=>{
+      let attempt=0;
+      const run=()=>{
+        attempt++;
         const image=document.createElement("img");
         let settled=false;
-        let timeout=null;
-        let poll=null;
+        const timeout=window.setTimeout(()=>{
+          if(settled)return;
+          settled=true;
+          reject(new Error("انتهت مهلة تحميل صورة من الذكريات."));
+        },45000);
         const finish=error=>{
           if(settled)return;
           settled=true;
-          if(timeout!==null)window.clearTimeout(timeout);
-          if(poll!==null)window.clearInterval(poll);
-          if(error)reject(error);
-          else {
-            photo.preloadedImage=image;
-            resolve(photo);
+          window.clearTimeout(timeout);
+          if(error){
+            if(attempt<2){
+              run();
+              return;
+            }
+            reject(new Error("تعذر تحميل صورة من الذكريات بعد محاولتين."));
+            return;
           }
+          photo.preloadedImage=image;
+          resolve(photo);
         };
-        const checkComplete=()=>{
-          if(!image.complete)return;
-          if(image.naturalWidth>0)finish();
-          else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
-        };
-        timeout=window.setTimeout(()=>{
-          checkComplete();
-          if(!settled)finish(new Error("تحميل صورة استغرق وقت طويل. راجع اتصال الإنترنت وجرب تاني."));
-        },30000);
-        poll=window.setInterval(checkComplete,150);
+        image.alt="";
         image.decoding="async";
         image.loading="eager";
-        image.onload=()=>{
-          if(image.naturalWidth>0)finish();
-          else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
-        };
-        image.onerror=()=>finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
+        image.onload=()=>finish(image.naturalWidth>0?null:new Error("Invalid image"));
+        image.onerror=()=>finish(new Error("Image request failed"));
         holder.appendChild(image);
         image.src=photo.url;
-        checkComplete();
-      })));
+        if(image.complete&&image.naturalWidth>0)finish();
+      };
+      run();
+    });
+    try {
+      // Safari on iPhone can fail when many full-resolution photos are decoded
+      // simultaneously. Keep only two downloads active, and finish this set
+      // completely before the next set is allowed to start.
+      for(let index=0;index<photos.length;index+=2){
+        await Promise.all(photos.slice(index,index+2).map(preloadOne));
+      }
       return photos;
     } finally {
       holder.remove();
     }
   }
-
   function makeTreeOrnaments(photos, className, interactive=false) {
     const holder=$(className);
     if(!holder) return;
@@ -433,9 +438,14 @@ function setupLoveLetter() {
           .then(showHolidayTree)
           .catch(error => console.error("Tree photo preloading error:", error));
       } catch(error) {
-        console.error("Opening memories error:",error);
-        $("newYearPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
-      } finally { button.disabled=false; button.textContent="يلا نفتكر أحلى لحظاتنا ♡"; }
+        console.error("Opening memories error:",error, {
+          message:error?.message,
+          openingCount:openingPhotos.length,
+          signedUrlCount:openingPhotos.filter(photo=>!!photo.url).length,
+          preloadedCount:openingPhotos.filter(photo=>!!photo.preloadedImage?.naturalWidth).length
+        });
+        $("newYearPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">حصلت مشكلة أثناء تجهيز الصور. اضغطي المحاولة مرة تانية ❤️</p>';
+      } finally { button.disabled=false; button.textContent="إعادة تحميل الذكريات ♡"; }
     });
     $("nyAccept2027Btn")?.addEventListener("click",async()=>{
       setStage("tree");
