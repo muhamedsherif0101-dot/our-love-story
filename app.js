@@ -218,6 +218,14 @@ function setupLoveLetter() {
       } catch(error) {
         console.error("Holiday tree photos could not load:",error);
       }
+      if(!isAdminPreview) {
+        const remaining=endsAt.getTime()-Date.now();
+        if(remaining>0) window.setTimeout(()=>{
+          $("holidayTreeSection")?.classList.add("hidden");
+          $("holidayEffects")?.classList.add("hidden");
+          document.body.classList.remove("holiday-active");
+        },remaining);
+      }
     }
     let shouldShow=isAdminPreview;
     if(!shouldShow&&isLola) {
