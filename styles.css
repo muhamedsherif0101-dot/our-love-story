@@ -1151,3 +1151,38 @@ body.new-year-open{overflow:hidden}
   width: 100% !important;
   margin: 0 !important;
 }
+
+/* Final New Year card sizing: narrower card, full uncropped image */
+.ny-polaroid {
+  box-sizing: border-box !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.ny-polaroid-image {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.ny-polaroid-image img {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  object-fit: contain !important;
+}
+@media (max-width: 650px) {
+  .ny-polaroid,
+  .ny-polaroid:nth-child(even) {
+    flex: 0 0 min(70vw, 240px) !important;
+    width: min(70vw, 240px) !important;
+  }
+}
+@media (max-width: 380px) {
+  .ny-polaroid,
+  .ny-polaroid:nth-child(even) {
+    flex-basis: 70vw !important;
+    width: 70vw !important;
+  }
+}
