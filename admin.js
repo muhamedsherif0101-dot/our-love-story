@@ -384,6 +384,148 @@ const VIDEO_BUCKET = "memory-videos";
   $("nyAdminReplaceBtn")?.addEventListener("click", replaceMarkedNewYearPhotos);
   $("nyAdminSaveBtn")?.addEventListener("click", saveNewYearPhotoSelection);
 
+  // Six separate tree photos; the ten opening memories are permanently excluded.
+  const NY_TREE_PHOTO_KEY = "new_year_2027_tree_photo_ids";
+  let nyTreeCandidates = [];
+  let nyTreeSelection = [];
+
+  function setTreePhotoStatus(text, bad=false) {
+    const status=$("nyTreePhotoStatus");
+    if(!status)return;
+    status.textContent=text;
+    status.className=bad?"message error":"message";
+  }
+
+  async function loadNewYearTreePicker() {
+    const holder=$("nyTreePhotoSlots");
+    const save=$("nyTreeSaveBtn");
+    if(!holder||!save)return;
+    holder.innerHTML='<p class="loading">بنجهّز صور الشجرة…</p>';
+    try {
+      const {data:albums,error:albumsError}=await db.from("albums")
+        .select("id,title").order("sort_order",{ascending:true,nullsFirst:false});
+      if(albumsError)throw albumsError;
+      const eligible=(albums||[]).filter(album=>(album.title||"").trim().toLowerCase()!=="first day");
+      const titles=new Map(eligible.map(album=>[String(album.id),album.title||"Our memories"]));
+      const albumIds=eligible.map(album=>album.id);
+      const candidates=[];
+      const pageSize=400;
+      for(let offset=0;offset<100000;offset+=pageSize){
+        const {data:batch,error}=await db.from("album_photos")
+          .select("id,album_id,storage_path").in("album_id",albumIds)
+          .order("id",{ascending:true}).range(offset,offset+pageSize-1);
+        if(error)throw error;
+        (batch||[]).forEach(photo=>{
+          if(photo.id&&photo.storage_path&&titles.has(String(photo.album_id)))
+            candidates.push({id:photo.id,path:photo.storage_path,albumTitle:titles.get(String(photo.album_id))});
+        });
+        if((batch||[]).length<pageSize)break;
+      }
+      const {data:settings,error:settingsError}=await db.from("site_content")
+        .select("content_key,content_value")
+        .in("content_key",["new_year_2027_photo_ids",NY_TREE_PHOTO_KEY]);
+      if(settingsError)throw settingsError;
+      const values=Object.fromEntries((settings||[]).map(row=>[row.content_key,row.content_value]));
+      let openingIds=[];
+      let savedTreeIds=[];
+      try{openingIds=JSON.parse(values.new_year_2027_photo_ids||"[]");}catch(_){}
+      try{savedTreeIds=JSON.parse(values[NY_TREE_PHOTO_KEY]||"[]");}catch(_){}
+      if(!Array.isArray(openingIds)||openingIds.length!==10)
+        throw new Error("العشر صور الافتتاحية مش متثبتة في قاعدة البيانات. ثبّتها الأول قبل صور الشجرة.");
+      const openingSet=new Set(openingIds.map(String));
+      nyTreeCandidates=candidates.filter(photo=>!openingSet.has(String(photo.id)));
+      if(nyTreeCandidates.length<6)throw new Error("محتاجين ٦ صور إضافية غير العشر صور الافتتاحية.");
+      const byId=new Map(nyTreeCandidates.map(photo=>[String(photo.id),photo]));
+      nyTreeSelection=Array.isArray(savedTreeIds)&&savedTreeIds.length===6
+        ?savedTreeIds.map(id=>byId.get(String(id))).filter(Boolean):[];
+      if(nyTreeSelection.length!==6){
+        nyTreeSelection=shufflePhotos(nyTreeCandidates).slice(0,6);
+      }
+      const signed=await signNewYearAdminPhotos(nyTreeSelection);
+      if(signed.length!==6)throw new Error("في صور مقدرناش نفتحها. جرّب تحديث الصفحة.");
+      nyTreeSelection=signed;
+      holder.innerHTML="";
+      nyTreeSelection.forEach((photo,index)=>{
+        const card=document.createElement("article");
+        card.className="ny-tree-admin-slot";
+        const image=document.createElement("img");
+        image.src=photo.signedUrl;
+        image.alt="Tree memory "+(index+1);
+        image.loading="eager";
+        image.decoding="async";
+        const label=document.createElement("label");
+        label.textContent="صورة الشجرة "+(index+1);
+        const select=document.createElement("select");
+        select.className="ny-admin-source-select";
+        select.dataset.slot=String(index);
+        nyTreeCandidates.forEach(candidate=>{
+          const option=document.createElement("option");
+          option.value=String(candidate.id);
+          option.textContent=candidate.albumTitle+" · "+String(candidate.id).slice(0,8);
+          select.appendChild(option);
+        });
+        select.value=String(photo.id);
+        select.addEventListener("change",async()=>{
+          const value=select.value;
+          const duplicate=[...holder.querySelectorAll("select")].some(other=>other!==select&&other.value===value);
+          if(duplicate){select.value=String(nyTreeSelection[index].id);setTreePhotoStatus("اختار ٦ صور مختلفة، مينفعش نفس الصورة تتكرر.",true);return;}
+          const chosen=nyTreeCandidates.find(item=>String(item.id)===value);
+          try{
+            const [preview]=await signNewYearAdminPhotos([chosen]);
+            if(!preview)throw new Error("الصورة دي مش متاحة للعرض.");
+            nyTreeSelection[index]=preview;
+            image.src=preview.signedUrl;
+            setTreePhotoStatus("الصورة اتغيرت. اضغط تثبيت صور الشجرة لحفظ الاختيارات.");
+          }catch(error){setTreePhotoStatus(error.message||"تعذر عرض الصورة.",true);}
+        });
+        card.append(image,label,select);
+        holder.appendChild(card);
+      });
+      save.disabled=false;
+      setTreePhotoStatus("اختار الصور الستة وثبّتها. العشر صور الأولى مستبعدة تلقائيًا ❤️");
+    }catch(error){
+      console.error("Tree photo picker:",error);
+      holder.innerHTML="";
+      const message=document.createElement("p");
+      message.className="error";
+      message.textContent=error.message||"تعذر تحميل صور الشجرة.";
+      holder.appendChild(message);
+      save.disabled=true;
+      setTreePhotoStatus(message.textContent,true);
+    }
+  }
+
+  async function saveNewYearTreePhotos(){
+    const button=$("nyTreeSaveBtn");
+    if(!button)return;
+    const selects=[...$("nyTreePhotoSlots").querySelectorAll("select")];
+    const ids=selects.map(select=>select.value);
+    if(ids.length!==6||new Set(ids).size!==6){
+      setTreePhotoStatus("لازم تختار ٦ صور مختلفة.",true);
+      return;
+    }
+    button.disabled=true;
+    setTreePhotoStatus("بنثبت صور الشجرة…");
+    try{
+      const openingRow=await db.from("site_content").select("content_value")
+        .eq("content_key","new_year_2027_photo_ids").maybeSingle();
+      if(openingRow.error)throw openingRow.error;
+      const openingIds=JSON.parse(openingRow.data?.content_value||"[]");
+      if(!Array.isArray(openingIds)||openingIds.length!==10||ids.some(id=>openingIds.map(String).includes(String(id))))
+        throw new Error("في صورة من صور الشجرة متكررة مع صور البداية. اختار صور مختلفة.");
+      const {error}=await db.from("site_content").upsert({
+        content_key:NY_TREE_PHOTO_KEY,
+        content_value:JSON.stringify(ids)
+      },{onConflict:"content_key"});
+      if(error)throw error;
+      setTreePhotoStatus("اتثبتت صور الشجرة الستة بنجاح 🎄❤️");
+    }catch(error){
+      console.error(error);
+      setTreePhotoStatus(error.message||"تعذر حفظ صور الشجرة.",true);
+    }finally{button.disabled=false;}
+  }
+  $("nyTreeSaveBtn")?.addEventListener("click",saveNewYearTreePhotos);
+
   async function roleFor(userId) {
     const { data, error } = await db.from("user_roles").select("role").eq("user_id",userId).maybeSingle();
     if (error) throw error; return data?.role || null;
