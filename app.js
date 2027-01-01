@@ -172,7 +172,7 @@ function setupLoveLetter() {
     track.innerHTML="";
     signed.forEach((photo,index)=>{
       const card=document.createElement("article");
-      card.className="ny-polaroid";
+      card.className=captions ? "ny-polaroid ny-six-memory-card" : "ny-polaroid";
       const frame=document.createElement("div");
       frame.className="ny-polaroid-image";
       const image=document.createElement("img");
@@ -183,7 +183,7 @@ function setupLoveLetter() {
       frame.appendChild(image);
       const caption=document.createElement("div");
       caption.className="ny-polaroid-caption";
-      caption.textContent=captions ? captions[index] : "♡";
+      caption.textContent=photo.storyCaption || (captions ? captions[index] : "♡");
       card.append(frame,caption);
       track.appendChild(card);
     });
@@ -201,7 +201,13 @@ function setupLoveLetter() {
   async function loadCaptionedMemories(treePhotos) {
     const rail=$("nySixPhotoRail");
     if(rail){rail.scrollTop=0;rail.scrollLeft=0;}
-    return renderMemoryCards(treePhotos.slice(0,6),"nySixPhotoTrack","nySixPhotoProgress",NY_MEMORY_CAPTIONS);
+    // Attach the caption to its selected photo before signing URLs. If a storage URL
+    // fails, the remaining photos keep their own captions instead of shifting by index.
+    const captionedPhotos=treePhotos.slice(0,6).map((photo,index)=>({
+      ...photo,
+      storyCaption:NY_MEMORY_CAPTIONS[index]
+    }));
+    return renderMemoryCards(captionedPhotos,"nySixPhotoTrack","nySixPhotoProgress",NY_MEMORY_CAPTIONS);
   }
 
   function updateNewYearTogetherCounter() {
