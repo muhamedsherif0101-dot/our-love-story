@@ -2282,3 +2282,111 @@ body.new-year-open{overflow:hidden}
     font-size:20px!important;
   }
 }
+
+
+/* Six New Year memories: distinct photo prints with a separate ivory caption strip. */
+#nySixPhotoRail{
+  width:min(900px,100%)!important;
+  margin:34px auto 20px!important;
+  padding:8px 8px 24px!important;
+  overflow:visible!important;
+}
+#nySixPhotoTrack{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:clamp(34px,5vw,58px)!important;
+  width:100%!important;
+}
+#nySixPhotoTrack .ny-six-memory-card{
+  position:relative!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  flex:0 0 auto!important;
+  width:min(760px,100%)!important;
+  max-width:760px!important;
+  min-width:0!important;
+  height:auto!important;
+  margin:0 auto!important;
+  padding:12px 12px 0!important;
+  overflow:hidden!important;
+  border:1px solid #d8b77a!important;
+  border-radius:18px!important;
+  background:#f8f5ed!important;
+  box-shadow:0 20px 48px #000b,0 0 0 5px #d8b77a12!important;
+  transform:none!important;
+}
+#nySixPhotoTrack .ny-six-memory-card .ny-polaroid-image{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+  margin:0!important;
+  padding:8px!important;
+  overflow:visible!important;
+  border-radius:10px!important;
+  background:#09090d!important;
+  z-index:1!important;
+}
+#nySixPhotoTrack .ny-six-memory-card .ny-polaroid-image img{
+  position:static!important;
+  display:block!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border-radius:5px!important;
+  background:#09090d!important;
+}
+#nySixPhotoTrack .ny-six-memory-card .ny-polaroid-caption{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-height:88px!important;
+  height:auto!important;
+  margin:0!important;
+  padding:18px 12px!important;
+  overflow:visible!important;
+  direction:rtl!important;
+  text-align:center!important;
+  white-space:normal!important;
+  color:#a77b35!important;
+  background:#f8f5ed!important;
+  border:0!important;
+  font-family:"Cairo",sans-serif!important;
+  font-size:clamp(21px,3vw,29px)!important;
+  font-weight:800!important;
+  line-height:1.8!important;
+  text-shadow:none!important;
+  z-index:2!important;
+}
+@media(max-width:650px){
+  #nySixPhotoRail{margin:24px auto 16px!important;padding:4px 4px 18px!important}
+  #nySixPhotoTrack{gap:30px!important}
+  #nySixPhotoTrack .ny-six-memory-card{
+    width:100%!important;
+    padding:8px 8px 0!important;
+    border-radius:14px!important;
+    box-shadow:0 14px 32px #000b,0 0 0 3px #d8b77a12!important;
+  }
+  #nySixPhotoTrack .ny-six-memory-card .ny-polaroid-image{padding:6px!important;border-radius:8px!important}
+  #nySixPhotoTrack .ny-six-memory-card .ny-polaroid-caption{
+    min-height:76px!important;
+    padding:14px 7px!important;
+    font-size:20px!important;
+  }
+}
