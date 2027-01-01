@@ -1265,9 +1265,8 @@ body.new-year-open{overflow:hidden}
 .holiday-tree-photos .tree-photo-ornament{width:clamp(62px,16vw,78px);height:94px}
 .holiday-tree-gifts{bottom:0}
 .holiday-effects{position:fixed;z-index:12;inset:0;overflow:hidden;pointer-events:none}
-.holiday-effects>.firework{display:none!important}
-.holiday-snow{z-index:1;pointer-events:none}
-.holiday-fireworks-canvas{
+.holiday-effects>.firework,.holiday-snow{display:none!important}
+.holiday-snow-canvas{
   position:absolute;
   z-index:2;
   inset:0;
@@ -1276,95 +1275,6 @@ body.new-year-open{overflow:hidden}
   height:100%;
   overflow:hidden;
   pointer-events:none;
-  mix-blend-mode:screen;
-}
-
-.holiday-snow{position:absolute;inset:-100px 0 0;opacity:.58;background-image:radial-gradient(2px 2px at 20px 30px,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 80px 90px,#fff 98%,transparent),radial-gradient(2px 2px at 150px 40px,#f7e9ce 98%,transparent),radial-gradient(1px 1px at 210px 130px,#fff 98%,transparent);background-size:260px 190px;animation:holidaySnowFall 11s linear infinite}
-.firework{
-  position:absolute;
-  top:var(--fw-y,34%);
-  width:10px;
-  height:10px;
-  border-radius:50%;
-  opacity:0;
-  background:#fff4c9;
-  box-shadow:0 0 10px 3px #f6d28a,0 0 22px 7px #e3a0bb88;
-  pointer-events:none;
-}
-.firework:before{
-  content:"";
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:clamp(58px,11vw,118px);
-  height:3px;
-  border-radius:50%;
-  background:linear-gradient(90deg,transparent,#f6d28a99,#fff5d7);
-  transform:translate(-50%,-50%);
-  filter:blur(.4px);
-}
-.firework:after{
-  content:"";
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:clamp(100px,19vw,178px);
-  aspect-ratio:1;
-  border-radius:50%;
-  opacity:0;
-  transform:translate(-50%,-50%) scale(.08);
-  background:
-    radial-gradient(circle at 50% 0%,#fff8d9 0 2px,transparent 3px),
-    radial-gradient(circle at 75% 7%,#e3a0bb 0 2px,transparent 3px),
-    radial-gradient(circle at 94% 27%,#f6d28a 0 2px,transparent 3px),
-    radial-gradient(circle at 100% 50%,#fff4ca 0 2px,transparent 3px),
-    radial-gradient(circle at 91% 75%,#e3a0bb 0 2px,transparent 3px),
-    radial-gradient(circle at 72% 94%,#f6d28a 0 2px,transparent 3px),
-    radial-gradient(circle at 50% 100%,#fff8d9 0 2px,transparent 3px),
-    radial-gradient(circle at 27% 93%,#e3a0bb 0 2px,transparent 3px),
-    radial-gradient(circle at 7% 74%,#f6d28a 0 2px,transparent 3px),
-    radial-gradient(circle at 0% 50%,#fff4ca 0 2px,transparent 3px),
-    radial-gradient(circle at 7% 26%,#e3a0bb 0 2px,transparent 3px),
-    radial-gradient(circle at 27% 7%,#f6d28a 0 2px,transparent 3px);
-  filter:drop-shadow(0 0 7px #f6d28a);
-}
-.fw-one,.fw-three{
-  left:2%;
-  animation:fireworkLaunchLeft 4.8s ease-in infinite;
-}
-.fw-two,.fw-four{
-  right:2%;
-  animation:fireworkLaunchRight 4.8s ease-in infinite;
-}
-.fw-one{--fw-y:27%;animation-delay:.2s}
-.fw-two{--fw-y:43%;animation-delay:1.8s}
-.fw-three{--fw-y:58%;animation-delay:3.1s}
-.fw-four{--fw-y:19%;animation-delay:4.2s}
-@keyframes fireworkLaunchLeft{
-  0%{opacity:0;transform:translate(0,0) scale(.35)}
-  5%{opacity:1}
-  43%{opacity:1;transform:translateX(calc(46vw - 8px)) scale(1)}
-  47%{opacity:0;transform:translateX(calc(46vw - 8px)) scale(.2)}
-  48%,100%{opacity:0;transform:translateX(calc(46vw - 8px)) scale(.2)}
-}
-@keyframes fireworkLaunchRight{
-  0%{opacity:0;transform:translate(0,0) scale(.35)}
-  5%{opacity:1}
-  43%{opacity:1;transform:translateX(calc(-46vw + 8px)) scale(1)}
-  47%{opacity:0;transform:translateX(calc(-46vw + 8px)) scale(.2)}
-  48%,100%{opacity:0;transform:translateX(calc(-46vw + 8px)) scale(.2)}
-}
-.firework:after{animation:fireworkExplosion 4.8s ease-out infinite}
-.fw-one:after{animation-delay:.2s}
-.fw-two:after{animation-delay:1.8s}
-.fw-three:after{animation-delay:3.1s}
-.fw-four:after{animation-delay:4.2s}
-@keyframes fireworkExplosion{
-  0%,43%{opacity:0;transform:translate(-50%,-50%) scale(.08)}
-  47%{opacity:1;transform:translate(-50%,-50%) scale(.65)}
-  55%{opacity:.95;transform:translate(-50%,-50%) scale(1)}
-  67%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}
-  100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}
 }
 @keyframes nyOrnamentDrop{from{opacity:0;translate:0 -35px}to{opacity:1;translate:0 0}}
 @keyframes nyStarGlow{0%,100%{filter:drop-shadow(0 0 4px #f8d98d)}50%{filter:drop-shadow(0 0 16px #ffe8a6)}}
