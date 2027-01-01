@@ -139,19 +139,30 @@ function setupLoveLetter() {
       const finish = () => {
         if (finished) return;
         finished = true;
+        window.clearTimeout(timeout);
         resolve(photo);
       };
+      // A slow or stalled image must never block the whole surprise.
+      const timeout = window.setTimeout(finish, 10000);
       image.decoding = "async";
       image.loading = "eager";
-      image.onload = async () => {
-        try { if (image.decode) await image.decode(); } catch (_) {}
-        finish();
+      image.onload = () => {
+        if (image.decode) {
+          Promise.race([
+            image.decode().catch(() => {}),
+            new Promise(done => window.setTimeout(done, 1200))
+          ]).then(finish);
+        } else finish();
       };
       image.onerror = finish;
       image.src = photo.url;
       if (image.complete) {
-        if (image.naturalWidth && image.decode) image.decode().catch(() => {}).then(finish);
-        else finish();
+        if (image.naturalWidth && image.decode) {
+          Promise.race([
+            image.decode().catch(() => {}),
+            new Promise(done => window.setTimeout(done, 1200))
+          ]).then(finish);
+        } else finish();
       }
     })));
     return photos;
@@ -280,18 +291,20 @@ function setupLoveLetter() {
     // Share one album query and signed-URL set across all three story stages.
     let photoSetsPromise = null;
     let openingPhotosPromise = null;
+    let openingPreloadPromise = null;
     let treePhotosPromise = null;
     const getPhotoSets = () => photoSetsPromise ||= fetchNewYearPhotoSets();
+    // Return signed opening URLs immediately so the ten photos can render.
+    // Their background preload is tracked separately and has a timeout per image.
     const getOpeningPhotos = () => openingPhotosPromise ||= (async () => {
       const sets = await getPhotoSets();
-      const photos = await signedPhotoSet(sets.opening);
-      await preloadPhotoImages(photos);
-      return photos;
+      return signedPhotoSet(sets.opening);
     })();
+    const getOpeningPreload = () => openingPreloadPromise ||= getOpeningPhotos()
+      .then(photos => preloadPhotoImages(photos));
     const getTreePhotos = () => treePhotosPromise ||= (async () => {
-      // During the surprise, opening photos have priority. Tree photos start
-      // downloading only after all ten opening photos are ready.
-      if (shouldShow) await getOpeningPhotos();
+      // Keep the agreed priority, but never let a stalled image freeze the story.
+      if (shouldShow) await getOpeningPreload();
       const sets = await getPhotoSets();
       const photos = await signedPhotoSet(sets.tree);
       await preloadPhotoImages(photos);
@@ -303,7 +316,7 @@ function setupLoveLetter() {
     };
 
     if (shouldShow) {
-      getOpeningPhotos()
+      getOpeningPreload()
         .then(() => getTreePhotos())
         .then(showHolidayTree)
         .catch(error => console.error("New Year photo preloading error:", error));
@@ -362,12 +375,13 @@ function setupLoveLetter() {
       setStage("memories");
       try {
         openingPhotos=await getOpeningPhotos();
-        // The six tree photos begin loading in the background after the ten
-        // opening photos have finished preloading.
-        getTreePhotos().then(showHolidayTree).catch(error => {
-          console.error("Tree photo preloading error:", error);
-        });
+        // Show the ten signed photos immediately; preload completion only gates
+        // the lower-priority tree set, never the visible opening stage.
         await loadOpeningMemories(openingPhotos);
+        getOpeningPreload()
+          .then(() => getTreePhotos())
+          .then(showHolidayTree)
+          .catch(error => console.error("Tree photo preloading error:", error));
       } catch(error) {
         console.error("Opening memories error:",error);
         $("newYearPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
