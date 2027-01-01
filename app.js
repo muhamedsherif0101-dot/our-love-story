@@ -178,20 +178,20 @@ function setupLoveLetter() {
         const image=document.createElement("img");
         let settled=false;
         const timeout=window.setTimeout(()=>{
-          if(settled)return;
-          settled=true;
-          reject(new Error("انتهت مهلة تحميل صورة من الذكريات."));
-        },45000);
+          finish(new Error("انتهت مهلة تحميل صورة من الذكريات."));
+        },25000);
         const finish=error=>{
           if(settled)return;
           settled=true;
           window.clearTimeout(timeout);
           if(error){
-            if(attempt<2){
-              run();
+            image.remove();
+            if(attempt<3){
+              // Retry transient Storage/network failures with a short backoff.
+              window.setTimeout(run,attempt*1200);
               return;
             }
-            reject(new Error("تعذر تحميل صورة من الذكريات بعد محاولتين."));
+            reject(new Error("تعذر تحميل إحدى صور الذكريات بعد 3 محاولات."));
             return;
           }
           photo.preloadedImage=image;
@@ -200,11 +200,19 @@ function setupLoveLetter() {
         image.alt="";
         image.decoding="async";
         image.loading="eager";
-        image.onload=()=>finish(image.naturalWidth>0?null:new Error("Invalid image"));
+        image.onload=()=>{
+          if(image.naturalWidth<=0){finish(new Error("Invalid image"));return;}
+          if(typeof image.decode==="function"){
+            image.decode().then(()=>finish()).catch(error=>finish(error));
+          }else finish();
+        };
         image.onerror=()=>finish(new Error("Image request failed"));
         holder.appendChild(image);
         image.src=photo.url;
-        if(image.complete&&image.naturalWidth>0)finish();
+        if(image.complete&&image.naturalWidth>0){
+          if(typeof image.decode==="function")image.decode().then(()=>finish()).catch(error=>finish(error));
+          else finish();
+        }
       };
       run();
     });
@@ -492,22 +500,42 @@ function setupLoveLetter() {
     let openingPhotosPromise = null;
     let openingPreloadPromise = null;
     let treePhotosPromise = null;
-    const getPhotoSets = () => photoSetsPromise ||= fetchNewYearPhotoSets();
-    const getOpeningPhotos = () => openingPhotosPromise ||= (async () => {
-      const sets = await getPhotoSets();
-      return signedPhotoSet(sets.opening);
-    })();
-    // Strict priority: all ten opening images must finish loading and decoding
+    // Failed requests must never poison the shared promise permanently.
+    // A later click can start a clean retry instead of reusing a rejected promise.
+    const resetOnFailure = (promise, reset) => promise.catch(error => {
+      reset();
+      throw error;
+    });
+    const getPhotoSets = () => {
+      if(!photoSetsPromise) photoSetsPromise=resetOnFailure(fetchNewYearPhotoSets(),()=>{photoSetsPromise=null;});
+      return photoSetsPromise;
+    };
+    const getOpeningPhotos = () => {
+      if(!openingPhotosPromise) openingPhotosPromise=resetOnFailure((async () => {
+        const sets = await getPhotoSets();
+        return signedPhotoSet(sets.opening);
+      })(),()=>{openingPhotosPromise=null;});
+      return openingPhotosPromise;
+    };
+    // Strict priority: all ten opening images must finish and decode
     // before any of the six tree images are requested.
-    const getOpeningPreload = () => openingPreloadPromise ||= getOpeningPhotos()
-      .then(photos => preloadPhotoImages(photos));
-    const getTreePhotos = () => treePhotosPromise ||= (async () => {
-      if (shouldShow) await getOpeningPreload();
-      const sets = await getPhotoSets();
-      const photos = await signedPhotoSet(sets.tree);
-      await preloadPhotoImages(photos);
-      return photos;
-    })();
+    const getOpeningPreload = () => {
+      if(!openingPreloadPromise) openingPreloadPromise=resetOnFailure(
+        getOpeningPhotos().then(photos => preloadPhotoImages(photos)),
+        ()=>{openingPreloadPromise=null;}
+      );
+      return openingPreloadPromise;
+    };
+    const getTreePhotos = () => {
+      if(!treePhotosPromise) treePhotosPromise=resetOnFailure((async () => {
+        if (shouldShow) await getOpeningPreload();
+        const sets = await getPhotoSets();
+        const photos = await signedPhotoSet(sets.tree);
+        await preloadPhotoImages(photos);
+        return photos;
+      })(),()=>{treePhotosPromise=null;});
+      return treePhotosPromise;
+    };
     const showHolidayTree = photos => {
       nyTreePhotosCache = photos;
       if (holidayActive) makeTreeOrnaments(photos, "holidayTreePhotos");
