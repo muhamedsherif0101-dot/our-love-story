@@ -1304,3 +1304,209 @@ body.new-year-open{overflow:hidden}
 .ny-tree-admin-slot label{color:#e3a0bb;font:600 12px "Cairo",sans-serif}
 .ny-tree-admin-slot select{width:100%;min-width:0;padding:9px;border:1px solid #d8b77a55;border-radius:8px;background:#09090d;color:#f8edf2;font:11px "Cairo",sans-serif}
 @media(max-width:650px){.ny-tree-photo-slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ny-tree-admin-slot{padding:7px}.ny-tree-admin-slot img{height:135px}.ny-tree-admin-slot select{font-size:10px;padding:7px}}
+
+
+/* Tree scene refinement: layered natural evergreen, gift reveal, and vertical keepsakes */
+.ny-real-tree{
+  isolation:isolate;
+  filter:drop-shadow(0 20px 18px #0009);
+}
+.ny-real-tree:before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  left:50%;
+  top:34px;
+  width:96%;
+  height:345px;
+  transform:translateX(-50%);
+  background:
+    radial-gradient(ellipse at 50% 8%,#477b4b 0 8%,transparent 34%),
+    repeating-linear-gradient(108deg,transparent 0 5px,#b1c98a16 6px 7px,transparent 8px 13px);
+  clip-path:polygon(50% 0,57% 8%,64% 17%,71% 27%,79% 38%,87% 51%,96% 65%,100% 78%,92% 82%,100% 94%,50% 100%,0 94%,8% 82%,0 78%,4% 65%,13% 51%,21% 38%,29% 27%,36% 17%,43% 8%);
+  opacity:.75;
+  pointer-events:none;
+}
+.ny-tree-layer{
+  z-index:1;
+  background:
+    radial-gradient(ellipse at 48% 18%,#4d8150 0 5%,transparent 40%),
+    radial-gradient(ellipse at 22% 66%,#376c40 0 9%,transparent 42%),
+    radial-gradient(ellipse at 76% 72%,#0a2b1b 0 12%,transparent 45%),
+    linear-gradient(100deg,#0b2418 0%,#1e5130 22%,#397548 43%,#174329 66%,#092519 100%);
+  clip-path:polygon(50% 0,57% 10%,63% 17%,60% 20%,72% 30%,68% 33%,82% 45%,76% 48%,91% 61%,84% 64%,100% 80%,91% 82%,98% 96%,2% 96%,9% 82%,0 80%,16% 64%,9% 61%,24% 48%,18% 45%,32% 33%,28% 30%,40% 20%,37% 17%,44% 10%);
+  filter:drop-shadow(0 8px 5px #0009);
+}
+.ny-tree-layer:after{
+  content:"";
+  position:absolute;
+  inset:8% 5% 2%;
+  background:
+    repeating-linear-gradient(155deg,transparent 0 8px,#a8c78a18 9px 10px,transparent 11px 17px),
+    linear-gradient(160deg,#ffffff1b,transparent 34%,#0005 85%);
+  clip-path:inherit;
+}
+.ny-tree-layer.layer-one{z-index:4}
+.ny-tree-layer.layer-two{z-index:3}
+.ny-tree-layer.layer-three{z-index:2}
+.ny-tree-layer.layer-four{z-index:1}
+.ny-tree-trunk{z-index:0}
+.ny-tree-garland{z-index:5}
+.ny-tree-ornaments{z-index:8}
+.tree-photo-ornament{
+  z-index:8;
+  left:var(--tree-x);
+  top:var(--tree-y);
+  opacity:0;
+  transform:translate(-50%,-50%) scale(.9) rotate(var(--tree-angle,0deg));
+  animation:nyPhotoFromGift 1.05s cubic-bezier(.18,.78,.22,1) both;
+  animation-delay:var(--tree-delay,0s);
+  will-change:left,top,transform,opacity;
+}
+.tree-photo-ornament:nth-child(even){transform:translate(-50%,-50%) rotate(var(--tree-angle,3deg))}
+@keyframes nyPhotoFromGift{
+  0%{left:50%;top:88%;opacity:0;transform:translate(-50%,-50%) scale(.12) rotate(0deg)}
+  18%{opacity:1}
+  72%{transform:translate(-50%,-50%) scale(1.08) rotate(0deg)}
+  100%{left:var(--tree-x);top:var(--tree-y);opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--tree-angle,0deg))}
+}
+.ny-photo-gift{
+  position:absolute;
+  z-index:12;
+  left:50%;
+  bottom:2px;
+  width:66px;
+  height:52px;
+  transform:translateX(-50%);
+  filter:drop-shadow(0 9px 9px #0008);
+}
+.ny-gift-box{
+  position:absolute;
+  left:4px;
+  right:4px;
+  bottom:0;
+  height:34px;
+  border:1px solid #f1d79a;
+  border-radius:3px 3px 6px 6px;
+  background:linear-gradient(90deg,#8b2945,#c75b70 48%,#81243f);
+}
+.ny-gift-box:after{
+  content:"";
+  position:absolute;
+  left:43%;
+  top:0;
+  width:10px;
+  height:100%;
+  background:linear-gradient(90deg,#c89a55,#f4d58e,#a9793b);
+}
+.ny-gift-lid{
+  position:absolute;
+  z-index:2;
+  left:0;
+  top:12px;
+  width:66px;
+  height:12px;
+  border:1px solid #f2d99c;
+  border-radius:3px;
+  background:linear-gradient(90deg,#b88b49,#f0d28a,#b58a48);
+  transform-origin:8% 100%;
+  transition:transform .55s cubic-bezier(.2,.8,.2,1);
+}
+.ny-photo-gift.is-open .ny-gift-lid{transform:translate(-5px,-13px) rotate(-38deg)}
+.ny-gift-ribbon{
+  position:absolute;
+  z-index:3;
+  left:27px;
+  top:0;
+  width:13px;
+  height:13px;
+  border:3px solid #f0d28a;
+  border-radius:50% 50% 0 50%;
+  transform:rotate(35deg);
+}
+.ny-screen[data-ny-stage="six-memories"]{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  min-height:0;
+  max-height:100%;
+  overflow:hidden;
+  gap:0;
+}
+#nySixPhotoRail{
+  direction:ltr;
+  width:min(100%,560px);
+  max-height:min(58dvh,620px);
+  min-height:0;
+  margin:12px auto 8px;
+  padding:4px 10px 16px;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#d8b77a88 transparent;
+}
+#nySixPhotoTrack{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  min-width:0;
+  gap:22px;
+}
+#nySixPhotoTrack .ny-polaroid{
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  width:min(100%,440px);
+  max-width:440px;
+  height:auto;
+  padding:12px 12px 16px;
+  border:1px solid #e7d7bd;
+  border-radius:5px;
+  background:linear-gradient(145deg,#fffaf0,#e7dac7);
+  box-shadow:0 12px 30px #0007;
+  transform:none;
+}
+#nySixPhotoTrack .ny-polaroid-image{
+  display:block;
+  width:100%;
+  height:auto;
+  min-height:0;
+  aspect-ratio:auto;
+  overflow:hidden;
+  background:#e7dac7;
+}
+#nySixPhotoTrack .ny-polaroid-image img{
+  display:block;
+  position:static;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  max-height:none;
+  object-fit:contain;
+}
+#nySixPhotoTrack .ny-polaroid-caption{
+  flex:0 0 auto;
+  min-height:42px;
+  padding:10px 4px 0;
+  color:#754056;
+  text-align:center;
+  font:700 18px/1.8 "Cairo",sans-serif;
+}
+@media(max-width:650px){
+  .ny-tree-stage{padding-bottom:8px}
+  .ny-real-tree{height:340px;width:min(300px,82vw)}
+  .ny-real-tree:before{height:300px}
+  .ny-photo-gift{bottom:0;transform:translateX(-50%) scale(.9)}
+  #nySixPhotoRail{width:100%;max-height:56dvh;margin:8px auto 6px;padding-inline:4px}
+  #nySixPhotoTrack{gap:16px}
+  #nySixPhotoTrack .ny-polaroid{width:min(100%,390px);padding:9px 9px 13px}
+  #nySixPhotoTrack .ny-polaroid-caption{font-size:17px;min-height:38px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tree-photo-ornament,.ny-gift-lid{animation:none!important;transition:none!important}
+  .tree-photo-ornament{opacity:1!important;left:var(--tree-x)!important;top:var(--tree-y)!important;transform:translate(-50%,-50%) rotate(var(--tree-angle,0deg))!important}
+}
