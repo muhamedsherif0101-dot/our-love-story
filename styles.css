@@ -2442,3 +2442,75 @@ body.new-year-open{overflow:hidden}
     font-size:30px!important;
   }
 }
+
+
+/* Global viewport lock: render at the device's natural width without page-level sideways drift. */
+html{
+  width:100%;
+  max-width:100%;
+  overflow-x:clip;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+body{
+  width:100%;
+  min-width:320px;
+  max-width:100%;
+  overflow-x:clip;
+}
+*,*::before,*::after{box-sizing:border-box}
+main,header,footer,section,article,nav,aside{
+  min-width:0;
+  max-width:100%;
+}
+img,video,iframe,canvas,svg{
+  max-width:100%;
+}
+.topbar{
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+}
+.topbar nav{
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+}
+.new-year-overlay{
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  overflow-x:clip!important;
+}
+.ny-experience,.ny-screen,.ny-full-story-page{
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+}
+.ny-photo-rail{
+  max-width:100%;
+  overscroll-behavior-x:contain;
+}
+.ny-photo-track{
+  min-width:100%;
+}
+@media(max-width:650px){
+  .topbar{
+    flex-wrap:wrap;
+    justify-content:center;
+    row-gap:12px;
+  }
+  .topbar nav{
+    width:100%;
+    justify-content:center;
+    gap:clamp(8px,3vw,14px);
+  }
+  .hero,.section{
+    min-width:0;
+    max-width:100%;
+  }
+  .new-year-overlay{
+    padding-left:0!important;
+    padding-right:0!important;
+  }
+}
