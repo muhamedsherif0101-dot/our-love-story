@@ -1991,3 +1991,214 @@ body.new-year-open{overflow:hidden}
   .ny-tree-layer.layer-three{top:158px}
   .ny-tree-layer.layer-four{top:235px}
 }
+
+
+
+/* New Year story: centered opening, then a true long-form memory page. */
+.new-year-overlay{
+  display:block!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  padding:0!important;
+  background:#09090d!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+}
+.new-year-overlay.hidden{display:none!important}
+.ny-experience{
+  width:100%;
+  max-width:100%;
+  min-height:100dvh;
+  height:auto!important;
+  margin:0 auto;
+  padding:clamp(18px,4vw,48px);
+  justify-content:flex-start;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  backdrop-filter:none;
+}
+.ny-screen[data-ny-stage="welcome"]{
+  min-height:calc(100dvh - 2 * clamp(18px,4vw,48px));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:24px 12px;
+}
+.ny-screen[data-ny-stage="welcome"] .ny-kicker,
+.ny-screen[data-ny-stage="welcome"] .ny-gold-heart,
+.ny-screen[data-ny-stage="welcome"] .ny-welcome-title,
+.ny-screen[data-ny-stage="welcome"] .ny-year,
+.ny-screen[data-ny-stage="welcome"] .ny-arabic,
+.ny-screen[data-ny-stage="welcome"] #nyStartBtn{flex:0 0 auto}
+.ny-screen[data-ny-stage="welcome"] .ny-gold-button{margin-top:26px}
+.ny-screen[data-ny-stage="letter"],
+.ny-screen[data-ny-stage="tree"],
+.ny-screen[data-ny-stage="memories"]{
+  min-height:calc(100dvh - 48px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+.ny-screen[data-ny-stage="letter"][hidden],
+.ny-screen[data-ny-stage="tree"][hidden],
+.ny-screen[data-ny-stage="memories"][hidden],
+.ny-screen[data-ny-stage="six-memories"][hidden]{display:none!important}
+
+/* The six-photo chapter takes over the whole viewport and scrolls as one page. */
+.ny-experience:has(.ny-full-story-page.is-active){
+  width:100%;
+  max-width:100%;
+  min-height:100dvh;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:#09090d;
+  box-shadow:none;
+  backdrop-filter:none;
+}
+.ny-full-story-page{
+  width:100%;
+  min-height:100dvh;
+  padding:clamp(26px,5vw,64px) clamp(14px,4vw,32px) 70px;
+  background:#09090d;
+  color:#f4eadb;
+  text-align:center;
+  animation:nyScreenIn .7s ease both;
+}
+.ny-story-header{width:min(850px,100%);margin:0 auto 28px}
+.ny-full-story-page .ny-section-title{color:#f4e8d2}
+.ny-full-story-page .ny-arabic{color:#d8c5a5}
+.ny-six-story-gallery{
+  width:min(820px,100%);
+  margin:28px auto 12px;
+  overflow:visible!important;
+}
+#nySixPhotoTrack{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(28px,5vw,54px);
+  width:100%;
+}
+#nySixPhotoTrack .ny-polaroid{
+  display:flex;
+  flex-direction:column;
+  width:min(760px,100%);
+  max-width:760px;
+  height:auto;
+  padding:clamp(12px,2.4vw,22px);
+  border:1px solid #d8b77a88;
+  border-radius:18px;
+  background:linear-gradient(145deg,#111014,#08080b 78%);
+  box-shadow:0 18px 48px #0009, inset 0 1px #d8b77a18;
+  transform:none;
+}
+#nySixPhotoTrack .ny-polaroid-image{
+  width:100%;
+  height:auto;
+  min-height:0;
+  aspect-ratio:auto;
+  overflow:visible;
+  background:#050507;
+  border-radius:10px;
+}
+#nySixPhotoTrack .ny-polaroid-image img{
+  display:block;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  max-height:none;
+  object-fit:contain!important;
+  border-radius:8px;
+  background:#050507;
+}
+#nySixPhotoTrack .ny-polaroid-caption{
+  display:grid;
+  place-items:center;
+  min-height:76px;
+  padding:18px 8px 6px;
+  color:#e8c98b;
+  font:700 clamp(19px,3vw,27px)/1.8 "Cairo",sans-serif;
+  text-shadow:0 0 20px #d8b77a22;
+}
+.ny-six-story-gallery + .ny-photo-progress{margin:12px auto 60px;color:#d8b77a}
+.ny-story-detail{
+  width:min(850px,100%);
+  margin:clamp(44px,8vw,90px) auto 0;
+  padding:clamp(26px,5vw,54px) clamp(14px,3vw,30px);
+  border-top:1px solid #d8b77a55;
+  background:linear-gradient(180deg,#11101466,#09090d00);
+}
+.ny-story-detail .ny-kicker{margin-bottom:14px}
+.ny-story-detail .ny-section-title{margin-bottom:18px}
+.ny-story-counter .ny-countdown-grid{width:min(700px,100%);margin:28px auto}
+.ny-story-counter .ny-countdown-grid>div{
+  border:1px solid #d8b77a88;
+  background:linear-gradient(145deg,#17130f,#0d0b0b);
+}
+.ny-story-counter .ny-countdown-grid strong{color:#e8c98b}
+.ny-story-dates .ny-date-list article{
+  border:1px solid #d8b77a88;
+  background:linear-gradient(145deg,#17130f,#0d0b0b);
+  color:#f0dfbd;
+  box-shadow:0 12px 30px #0007;
+}
+.ny-story-dates .ny-date-list article>span{background:#332615;color:#e8c98b;border:1px solid #d8b77a66}
+.ny-story-dates .ny-date-list time{color:#d8b77a}
+.ny-story-notes .ny-hanging-notes article{
+  border-color:#d8b77a;
+  background:linear-gradient(145deg,#211a12,#100d0b);
+  color:#f0dfbd;
+}
+.ny-story-notes .ny-hanging-notes article:before{background:#d8b77a}
+.ny-story-notes .ny-hanging-notes article:after{border-color:#e8c98b}
+.ny-story-notes .ny-hanging-notes article span{color:#e8c98b}
+.ny-enter-site-button{
+  display:flex;
+  width:min(380px,100%);
+  min-height:58px;
+  margin:clamp(44px,7vw,76px) auto 0;
+  font-size:16px;
+  box-shadow:0 0 35px #d8b77a35,0 12px 35px #0008;
+}
+.holiday-tree-section.tree-arriving .holiday-tree-scene{
+  animation:siteTreeArrival 1.6s cubic-bezier(.18,.8,.22,1) both;
+}
+.holiday-tree-section.tree-arriving .holiday-heading{
+  animation:siteTreeArrival 1.2s ease both;
+}
+@keyframes siteTreeArrival{
+  0%{opacity:0;transform:translateY(70px) scale(.78);filter:blur(7px)}
+  65%{opacity:1;filter:blur(0)}
+  100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+}
+@media(max-width:650px){
+  .ny-experience{padding:0}
+  .ny-screen[data-ny-stage="welcome"]{
+    min-height:100dvh;
+    padding:24px 18px;
+  }
+  .ny-screen[data-ny-stage="welcome"] .ny-kicker{font-size:9px;letter-spacing:1.8px}
+  .ny-screen[data-ny-stage="welcome"] .ny-gold-heart{font-size:46px}
+  .ny-screen[data-ny-stage="welcome"] .ny-welcome-title{font-size:clamp(38px,10vw,54px);line-height:1.12}
+  .ny-screen[data-ny-stage="welcome"] .ny-year{font-size:clamp(54px,15vw,72px);letter-spacing:5px}
+  .ny-full-story-page{padding:34px 12px 56px}
+  .ny-story-header{margin-bottom:22px}
+  #nySixPhotoTrack{gap:24px}
+  #nySixPhotoTrack .ny-polaroid{width:100%;padding:10px;border-radius:13px}
+  #nySixPhotoTrack .ny-polaroid-image img{width:100%;height:auto;object-fit:contain!important}
+  #nySixPhotoTrack .ny-polaroid-caption{min-height:64px;padding:14px 4px 4px;font-size:20px}
+  .ny-story-detail{margin-top:46px;padding:32px 8px}
+  .ny-story-counter .ny-countdown-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .ny-story-counter .ny-countdown-grid>div{padding:17px 6px}
+  .ny-story-dates .ny-date-list article{padding:14px 12px;gap:11px}
+  .ny-story-dates .ny-date-list strong{font-size:13px}
+  .ny-story-notes .ny-hanging-notes{gap:30px 12px}
+  .ny-story-notes .ny-hanging-notes article{width:min(190px,42vw);min-width:0;min-height:150px;font-size:13px}
+  .ny-enter-site-button{margin-top:46px}
+}
