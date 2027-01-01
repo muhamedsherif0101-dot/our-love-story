@@ -1074,3 +1074,69 @@ body.new-year-open{overflow:hidden}
   }
 }
 
+/* New Year photos: preserve each original image ratio; never crop */
+.ny-photo-rail {
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+}
+.ny-photo-track {
+  height: auto !important;
+  align-items: flex-start !important;
+}
+.ny-polaroid {
+  height: auto !important;
+  max-height: none !important;
+  align-self: flex-start !important;
+}
+.ny-polaroid-image {
+  position: static !important;
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  overflow: visible !important;
+}
+.ny-polaroid-image img {
+  position: static !important;
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: none !important;
+  object-fit: unset !important;
+  object-position: center !important;
+}
+@media (max-width: 650px) {
+  .ny-photo-rail {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+  }
+  .ny-photo-track {
+    height: auto !important;
+    align-items: flex-start !important;
+  }
+  .ny-polaroid,
+  .ny-polaroid:nth-child(even) {
+    flex: 0 0 min(78vw, 270px) !important;
+    height: auto !important;
+    max-height: none !important;
+    align-self: flex-start !important;
+  }
+  .ny-polaroid-image {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+  }
+  .ny-polaroid-image img {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+}
