@@ -204,19 +204,8 @@ function setupLoveLetter() {
       if(carouselTimer) { clearInterval(carouselTimer); carouselTimer=null; }
     }
     function startCarousel() {
+      // Keep the first memory in place; Lola can swipe through the photos herself.
       stopCarousel();
-      const rail=$("newYearPhotoRail"), track=$("newYearPhotoTrack");
-      if(!rail||!track||photoCount<2) return;
-      carouselTimer=setInterval(()=>{
-        const first=track.querySelector(".ny-polaroid");
-        if(!first) return;
-        const style=getComputedStyle(track);
-        const gap=parseFloat(style.columnGap||style.gap)||18;
-        const step=first.getBoundingClientRect().width+gap;
-        const end=rail.scrollWidth-rail.clientWidth;
-        if(rail.scrollLeft>=end-8) rail.scrollTo({left:0,behavior:"smooth"});
-        else rail.scrollBy({left:step,behavior:"smooth"});
-      },2800);
     }
     function closeSurprise(markSeen) {
       stopCarousel();
