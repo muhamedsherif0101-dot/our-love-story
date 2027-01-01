@@ -1295,3 +1295,12 @@ body.new-year-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  .holiday-snow,.firework,.ny-tree-star,.holiday-tree-star,.tree-photo-ornament{animation:none!important}
 }
+
+
+/* Admin tree-photo selector */
+.ny-tree-photo-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.ny-tree-admin-slot{display:grid;gap:9px;min-width:0;padding:10px;border:1px solid #d8b77a45;border-radius:13px;background:#19151d}
+.ny-tree-admin-slot img{display:block;width:100%;height:175px;object-fit:contain;background:#09090d;border-radius:8px}
+.ny-tree-admin-slot label{color:#e3a0bb;font:600 12px "Cairo",sans-serif}
+.ny-tree-admin-slot select{width:100%;min-width:0;padding:9px;border:1px solid #d8b77a55;border-radius:8px;background:#09090d;color:#f8edf2;font:11px "Cairo",sans-serif}
+@media(max-width:650px){.ny-tree-photo-slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ny-tree-admin-slot{padding:7px}.ny-tree-admin-slot img{height:135px}.ny-tree-admin-slot select{font-size:10px;padding:7px}}
