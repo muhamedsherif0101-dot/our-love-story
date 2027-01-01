@@ -82,267 +82,170 @@ function setupLoveLetter() {
 
  
 
-  async function renderChristmasTree() {
-    const holder = $("christmasTree");
-    const library = $("treePhotoLibrary");
-    const progress = $("treeProgress");
-    const finishButton = $("closeNewYearSurprise");
-    if (!holder || !library) return { total: 0, complete: false };
+  // New Year 2027 story. Sign only ten photos, and only when the memories stage opens.
+  async function loadNewYearMemories() {
+    const track = $("newYearPhotoTrack");
+    const rail = $("newYearPhotoRail");
+    const progress = $("newYearPhotoProgress");
+    if (!track || !rail) return 0;
+    track.innerHTML = '<p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p>';
 
-    const TREE_CAPACITY = 10;
-    holder.innerHTML = `
-      <div class="christmas-tree-scene">
-        <div class="tree-halo"></div>
-        <div class="christmas-tree-star">✦</div>
-        <svg class="tree-illustration" viewBox="0 0 340 390" role="img" aria-label="A glowing evergreen tree">
-          <defs>
-            <linearGradient id="pineGradient" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#477b62"/><stop offset=".48" stop-color="#214d3b"/><stop offset="1" stop-color="#102b23"/>
-            </linearGradient>
-            <linearGradient id="trunkGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#583727"/><stop offset=".5" stop-color="#a87951"/><stop offset="1" stop-color="#513222"/>
-            </linearGradient>
-            <filter id="treeGlow"><feGaussianBlur stdDeviation="5"/></filter>
-          </defs>
-          <path d="M170 26 L111 119 L135 112 L76 199 L111 190 L48 278 Q170 305 292 278 L229 190 L264 199 L205 112 L229 119 Z" fill="#d8b77a" opacity=".10" filter="url(#treeGlow)"/>
-          <path d="M170 27 L126 112 L145 105 L91 187 L121 179 L59 270 Q170 303 281 270 L219 179 L249 187 L195 105 L214 112 Z" fill="url(#pineGradient)" stroke="#73927b" stroke-opacity=".32" stroke-width="2"/>
-          <path d="M170 42 L170 273 M170 92 L112 184 M170 135 L83 245 M170 92 L228 184 M170 135 L257 245" fill="none" stroke="#9db49a" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/>
-          <path d="M154 267 L186 267 L195 335 L145 335 Z" fill="url(#trunkGradient)"/>
-          <path d="M145 335 Q170 326 195 335" fill="none" stroke="#d8b77a" stroke-opacity=".45" stroke-width="2"/>
-          <path d="M95 205 Q170 235 245 205 M72 258 Q170 291 268 258" fill="none" stroke="#d8b77a" stroke-opacity=".42" stroke-width="2" stroke-dasharray="2 7"/>
-        </svg>
-        <div class="christmas-tree-photos"></div>
-        <div class="tree-base-glow"></div>
-      </div>`;
-    library.innerHTML = '<p class="new-year-tree-empty" dir="rtl">بنجهزلك ذكرياتنا من الألبومات ❤️</p>';
-
-    const { data: albums, error: albumsError } = await db
-      .from("albums")
+    const { data: albums, error } = await db.from("albums")
       .select("id,title,album_photos(id,storage_path,sort_order)")
       .order("sort_order", { ascending: true, nullsFirst: false });
-    if (albumsError) throw albumsError;
+    if (error) throw error;
 
     const groups = (albums || []).map(album => {
       const photos = (album.album_photos || [])
         .filter(photo => photo.storage_path)
-        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-      for (let i = photos.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [photos[i], photos[j]] = [photos[j], photos[i]];
+        .sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+      for (let i=photos.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [photos[i],photos[j]]=[photos[j],photos[i]];
       }
-      return {
-        title: album.title || "Our memories",
-        photos: photos.slice(0, 5).map(photo => ({
-          id: photo.id, path: photo.storage_path, albumTitle: album.title || "Our memories"
-        }))
-      };
-    }).filter(group => group.photos.length);
+      return photos.map(photo => ({ id:photo.id, path:photo.storage_path, albumTitle:album.title || "Our memories" }));
+    }).filter(group=>group.length);
 
-    const selected = groups.flatMap(group => group.photos);
-    if (!selected.length) {
-      library.innerHTML = '<p class="new-year-tree-empty" dir="rtl">لسه مفيش صور في الألبومات.. بس حكايتنا لسه بتكبر ❤️</p>';
-      if (progress) progress.textContent = "شجرتنا مستنية أول ذكرى.";
-      return { total: 0, complete: false };
-    }
-
-    const { data: signedRows, error: signedError } = await db.storage
-      .from(BUCKET).createSignedUrls(selected.map(photo => photo.path), 3600);
-    if (signedError) throw signedError;
-    const signedByPath = new Map((signedRows || []).filter(row => row.signedUrl).map(row => [row.path, row.signedUrl]));
-    const availableGroups = groups.map(group => ({
-      ...group, photos: group.photos.filter(photo => signedByPath.has(photo.path))
-    })).filter(group => group.photos.length);
-    const available = availableGroups.flatMap(group => group.photos);
-    const targetCount = Math.min(TREE_CAPACITY, available.length);
-
-    if (!available.length) {
-      library.innerHTML = '<p class="new-year-tree-empty" dir="rtl">مش قادرين نحمل الصور دلوقتي. جربي تفتحي المفاجأة تاني ❤️</p>';
-      return { total: 0, complete: false };
-    }
-
-    const scene = holder.querySelector(".christmas-tree-scene");
-    const ornaments = holder.querySelector(".christmas-tree-photos");
-    const placed = new Set();
-    // Ten balanced positions, kept clear of the tree edges and trunk.
-    const positions = [
-      { left: 42, top: 29 }, { left: 58, top: 29 },
-      { left: 31, top: 43 }, { left: 50, top: 43 }, { left: 69, top: 43 },
-      { left: 25, top: 59 }, { left: 42, top: 59 }, { left: 58, top: 59 }, { left: 75, top: 59 },
-      { left: 50, top: 75 }
-    ];
-
-    library.innerHTML = "";
-    availableGroups.forEach(group => {
-      const section = document.createElement("section");
-      section.className = "tree-memory-album";
-      const heading = document.createElement("h3");
-      heading.textContent = group.title;
-      const count = document.createElement("span");
-      count.textContent = group.photos.length + " / 5";
-      heading.appendChild(count);
-      const grid = document.createElement("div");
-      grid.className = "tree-memory-grid";
-
-      group.photos.forEach(photo => {
-        photo.url = signedByPath.get(photo.path);
-        const tile = document.createElement("button");
-        tile.type = "button";
-        tile.className = "tree-memory-card";
-        tile.draggable = true;
-        tile.setAttribute("aria-label", "Add a memory from " + group.title + " to the tree");
-        const image = document.createElement("img");
-        image.src = photo.url;
-        image.alt = "A memory from " + group.title;
-        image.loading = "lazy";
-        image.decoding = "async";
-        const hint = document.createElement("span");
-        hint.textContent = "♡";
-        tile.append(image, hint);
-        const place = () => placeMemory(photo, tile);
-        tile.addEventListener("click", place);
-        tile.addEventListener("dragstart", event => {
-          event.dataTransfer.setData("text/plain", String(photo.id));
-          event.dataTransfer.effectAllowed = "move";
-          tile.classList.add("is-dragging");
-        });
-        tile.addEventListener("dragend", () => tile.classList.remove("is-dragging"));
-        grid.appendChild(tile);
-        photo.tile = tile;
-      });
-      section.append(heading, grid);
-      library.appendChild(section);
-    });
-
-    function updateProgress() {
-      if (progress) progress.textContent = placed.size + " / " + targetCount + " صور على الشجرة";
-      if (placed.size >= targetCount) {
-        holder.classList.add("tree-all-placed");
-        if (progress) progress.textContent = "كل العشر ذكريات نوروا شجرتنا يا لولا ❤️".replace("العشر", targetCount === 10 ? "العشر" : "الـ" + targetCount);
-        if (finishButton) finishButton.textContent = "الشجرة اكتملت.. نبدأ سنة جديدة ♡";
-      }
-      library.querySelectorAll(".tree-memory-card").forEach(tile => {
-        if (placed.size >= targetCount) {
-          tile.disabled = true;
-          tile.classList.add("tree-choice-disabled");
+    const selected=[];
+    let round=0;
+    while(selected.length<10) {
+      let added=false;
+      for(const group of groups) {
+        if(group[round]) {
+          selected.push(group[round]);
+          added=true;
+          if(selected.length===10) break;
         }
-      });
+      }
+      if(!added) break;
+      round++;
+    }
+    if(!selected.length) {
+      track.innerHTML='<p class="ny-photo-loading" dir="rtl">لسه مفيش صور في ألبوماتنا.. بس أجمل الذكريات لسه جاية ❤️</p>';
+      if(progress) progress.textContent="ذكرياتنا دايمًا في قلبي";
+      return 0;
     }
 
-    function placeMemory(photo, tile) {
-      if (placed.size >= targetCount || !tile.isConnected || tile.disabled) return;
-      const index = placed.size;
-      placed.add(photo.id);
-      const spot = positions[index];
-      const ornament = document.createElement("div");
-      ornament.className = "tree-photo-ornament tree-ornament-pending";
-      ornament.style.left = spot.left + "%";
-      ornament.style.top = spot.top + "%";
-      const ornamentImage = document.createElement("img");
-      ornamentImage.src = photo.url;
-      ornamentImage.alt = "A memory from " + photo.albumTitle;
-      ornamentImage.loading = "eager";
-      ornament.appendChild(ornamentImage);
-      ornaments.appendChild(ornament);
-
-      const sourceRect = tile.getBoundingClientRect();
-      const targetRect = ornament.getBoundingClientRect();
-      const flyer = document.createElement("img");
-      flyer.src = photo.url;
-      flyer.alt = "";
-      flyer.className = "tree-memory-flyer";
-      flyer.style.left = sourceRect.left + "px";
-      flyer.style.top = sourceRect.top + "px";
-      flyer.style.width = sourceRect.width + "px";
-      flyer.style.height = sourceRect.height + "px";
-      document.body.appendChild(flyer);
-      tile.remove();
-
-      const animation = flyer.animate([
-        { left: sourceRect.left + "px", top: sourceRect.top + "px", width: sourceRect.width + "px", height: sourceRect.height + "px", transform: "rotate(0deg) scale(1)", opacity: 1 },
-        { left: targetRect.left + "px", top: targetRect.top + "px", width: targetRect.width + "px", height: targetRect.height + "px", transform: "rotate(360deg) scale(.72)", opacity: .35 }
-      ], { duration: 760, easing: "cubic-bezier(.2,.8,.2,1)" });
-      animation.onfinish = () => {
-        flyer.remove();
-        ornament.classList.remove("tree-ornament-pending");
-        ornament.classList.add("tree-ornament-arrived");
-      };
-      updateProgress();
-    }
-
-    scene.addEventListener("dragover", event => {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      scene.classList.add("tree-drop-ready");
+    const { data:signedRows, error:signedError } = await db.storage.from(BUCKET)
+      .createSignedUrls(selected.map(photo=>photo.path),3600);
+    if(signedError) throw signedError;
+    const signedByPath=new Map((signedRows||[]).filter(row=>row.signedUrl).map(row=>[row.path,row.signedUrl]));
+    const photos=selected.filter(photo=>signedByPath.has(photo.path));
+    track.innerHTML="";
+    photos.forEach((photo,index)=>{
+      const card=document.createElement("article");
+      card.className="ny-polaroid";
+      const frame=document.createElement("div");
+      frame.className="ny-polaroid-image";
+      const image=document.createElement("img");
+      image.src=signedByPath.get(photo.path);
+      image.alt="A memory from "+photo.albumTitle;
+      image.loading=index<3?"eager":"lazy";
+      image.decoding="async";
+      frame.appendChild(image);
+      const caption=document.createElement("div");
+      caption.className="ny-polaroid-caption";
+      caption.textContent="♡";
+      card.append(frame,caption);
+      track.appendChild(card);
     });
-    scene.addEventListener("dragleave", event => {
-      if (!scene.contains(event.relatedTarget)) scene.classList.remove("tree-drop-ready");
-    });
-    scene.addEventListener("drop", event => {
-      event.preventDefault();
-      scene.classList.remove("tree-drop-ready");
-      const photoId = event.dataTransfer.getData("text/plain");
-      const photo = available.find(item => String(item.id) === photoId);
-      if (photo?.tile?.isConnected) placeMemory(photo, photo.tile);
-    });
-
-    if (progress) progress.textContent = "اختاري 10 صور من ذكرياتنا.. صورة صورة هتنور الشجرة ✨";
-    return { total: targetCount, get complete() { return placed.size >= targetCount; } };
+    if(!photos.length) track.innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نفتح الصور دلوقتي. جربي تاني ❤️</p>';
+    if(progress) progress.textContent=photos.length+" ذكريات من حكايتنا ❤️";
+    rail.scrollLeft=0;
+    return photos.length;
   }
 
-  // New Year + first anniversary surprise. Preview is admin-only and never consumes the real visit.
+  // Admin preview does not consume Lola's real visit.
   async function setupNewYearSurprise(role) {
-    const overlay = $("newYearSurprise");
-    if (!overlay) return;
-
-    const previewRequested = new URLSearchParams(location.search).get("ny-preview") === "1";
-    const isAdminPreview = previewRequested && role === "admin";
-    const isLola = role === "viewer";
-    const seenKey = "lola_new_year_2027_tree_builder_v2";
-
-    let shouldShow = isAdminPreview;
-    if (!shouldShow && isLola) {
-      const now = new Date();
-      const startsAt = new Date(2026, 11, 31, 23, 55, 0);
-      const endsAt = new Date(2027, 0, 2, 0, 0, 0);
-      let alreadySeen = false;
-      try { alreadySeen = localStorage.getItem(seenKey) === "yes"; } catch (error) {
-        console.warn("Could not read the New Year surprise state:", error);
-      }
-      shouldShow = !alreadySeen && now >= startsAt && now < endsAt;
+    const overlay=$("newYearSurprise");
+    if(!overlay) return;
+    const previewRequested=new URLSearchParams(location.search).get("ny-preview")==="1";
+    const isAdminPreview=previewRequested&&role==="admin";
+    const isLola=role==="viewer";
+    const seenKey="lola_new_year_2027_story_v1";
+    let shouldShow=isAdminPreview;
+    if(!shouldShow&&isLola) {
+      const now=new Date();
+      const startsAt=new Date(2026,11,31,23,55,0);
+      const endsAt=new Date(2027,0,2,0,0,0);
+      let alreadySeen=false;
+      try { alreadySeen=localStorage.getItem(seenKey)==="yes"; }
+      catch(error) { console.warn("Could not read New Year surprise state:",error); }
+      shouldShow=!alreadySeen&&now>=startsAt&&now<endsAt;
     }
+    if(!shouldShow) return;
 
-    if (!shouldShow) return;
-    let treeSession;
-    try {
-      treeSession = await renderChristmasTree();
-    } catch (error) {
-      console.error("The interactive memory tree could not be prepared:", error);
-      const library = $("treePhotoLibrary");
-      if (library) library.innerHTML = '<p class="new-year-tree-empty" dir="rtl">حصلت مشكلة وإحنا بنجهز الصور. اقفلي المفاجأة وجربي تاني ❤️</p>';
-      treeSession = { total: 0, complete: false };
-    }
     overlay.classList.remove("hidden");
-    overlay.setAttribute("aria-hidden", "false");
+    overlay.setAttribute("aria-hidden","false");
     document.body.classList.add("new-year-open");
-    if (isAdminPreview) overlay.querySelector(".new-year-preview-label")?.classList.remove("hidden");
+    if(isAdminPreview) overlay.querySelector(".new-year-preview-label")?.classList.remove("hidden");
 
-    function closeSurprise() {
+    const stages=Array.from(overlay.querySelectorAll("[data-ny-stage]"));
+    const setStage=name=>stages.forEach(stage=>{
+      const active=stage.dataset.nyStage===name;
+      stage.hidden=!active;
+      stage.classList.toggle("is-active",active);
+    });
+    let photoCount=0, carouselTimer=null, envelopeOpened=false;
+
+    function stopCarousel() {
+      if(carouselTimer) { clearInterval(carouselTimer); carouselTimer=null; }
+    }
+    function startCarousel() {
+      stopCarousel();
+      const rail=$("newYearPhotoRail"), track=$("newYearPhotoTrack");
+      if(!rail||!track||photoCount<2) return;
+      carouselTimer=setInterval(()=>{
+        const first=track.querySelector(".ny-polaroid");
+        if(!first) return;
+        const style=getComputedStyle(track);
+        const gap=parseFloat(style.columnGap||style.gap)||18;
+        const step=first.getBoundingClientRect().width+gap;
+        const end=rail.scrollWidth-rail.clientWidth;
+        if(rail.scrollLeft>=end-8) rail.scrollTo({left:0,behavior:"smooth"});
+        else rail.scrollBy({left:step,behavior:"smooth"});
+      },2800);
+    }
+    function closeSurprise(markSeen) {
+      stopCarousel();
       overlay.classList.add("hidden");
-      overlay.setAttribute("aria-hidden", "true");
+      overlay.setAttribute("aria-hidden","true");
       document.body.classList.remove("new-year-open");
-      if (!isAdminPreview && isLola) {
-        try { if (treeSession?.complete) localStorage.setItem(seenKey, "yes"); } catch (error) {
-          console.warn("Could not save the New Year surprise state:", error);
-        }
+      if(markSeen&&!isAdminPreview&&isLola) {
+        try { localStorage.setItem(seenKey,"yes"); }
+        catch(error) { console.warn("Could not save New Year surprise state:",error); }
       }
-      overlay.removeEventListener("click", onBackdrop);
-      $("closeNewYearSurprise")?.removeEventListener("click", closeSurprise);
     }
-    function onBackdrop(event) {
-      if (event.target === overlay) closeSurprise();
-    }
-    $("closeNewYearSurprise")?.addEventListener("click", closeSurprise);
-    overlay.addEventListener("click", onBackdrop);
+
+    $("nyStartBtn")?.addEventListener("click",()=>setStage("letter"));
+    $("nyEnvelopeBtn")?.addEventListener("click",()=>{
+      if(envelopeOpened) return;
+      envelopeOpened=true;
+      $("nyEnvelopeBtn").classList.add("is-open");
+      window.setTimeout(()=>{
+        const letter=$("nyLetter");
+        if(letter) { letter.hidden=false; letter.classList.add("is-visible"); }
+      },780);
+    });
+    $("nyMemoriesBtn")?.addEventListener("click",async event=>{
+      const button=event.currentTarget;
+      if(button.disabled) return;
+      button.disabled=true;
+      button.textContent="بنجهز ذكرياتنا...";
+      try { photoCount=await loadNewYearMemories(); }
+      catch(error) {
+        console.error("Could not load New Year memories:",error);
+        const track=$("newYearPhotoTrack");
+        if(track) track.innerHTML='<p class="ny-photo-loading" dir="rtl">حصلت مشكلة وإحنا بنجهز الصور. جربي تاني ❤️</p>';
+      }
+      setStage("memories");
+      startCarousel();
+    });
+    $("closeNewYearSurprise")?.addEventListener("click",()=>{
+      // Connect the next surprise here after its design is agreed.
+      overlay.dispatchEvent(new CustomEvent("lola:new-year:continue",{bubbles:true}));
+      closeSurprise(true);
+    });
   }
 
   async function getRole(userId) {
