@@ -95,7 +95,34 @@ function setupLoveLetter() {
       .order("sort_order", { ascending: true, nullsFirst: false });
     if (error) throw error;
 
-    const groups = (albums || []).map(album => {
+    const eligibleAlbums = (albums || []).filter(album =>
+      (album.title || "").trim().toLowerCase() !== "first day"
+    );
+    const { data: savedSelection, error: selectionError } = await db.from("site_content")
+      .select("content_value").eq("content_key", "new_year_2027_photo_ids").maybeSingle();
+    if (selectionError) throw selectionError;
+    let savedIds = [];
+    try { savedIds = JSON.parse(savedSelection?.content_value || "[]"); } catch (_) {}
+
+    const allEligible = eligibleAlbums.flatMap(album =>
+      (album.album_photos || [])
+        .filter(photo => photo.id && photo.storage_path)
+        .map(photo => ({ id: photo.id, path: photo.storage_path, albumTitle: album.title || "Our memories" }))
+    );
+    let selected = Array.isArray(savedIds) && savedIds.length === 10
+      ? savedIds.map(id => allEligible.find(photo => String(photo.id) === String(id))).filter(Boolean)
+      : [];
+    if (selected.length !== 10) {
+      const shuffled = [...allEligible];
+      for (let i=shuffled.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+      }
+      selected = shuffled.slice(0,10);
+    }
+
+    const selectedIds = new Set(selected.map(photo => String(photo.id)));
+    const groups = eligibleAlbums.map(album => {
       const photos = (album.album_photos || [])
         .filter(photo => photo.storage_path)
         .sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
@@ -106,19 +133,15 @@ function setupLoveLetter() {
       return photos.map(photo => ({ id:photo.id, path:photo.storage_path, albumTitle:album.title || "Our memories" }));
     }).filter(group=>group.length);
 
-    const selected=[];
-    let round=0;
-    while(selected.length<10) {
-      let added=false;
-      for(const group of groups) {
-        if(group[round]) {
-          selected.push(group[round]);
-          added=true;
-          if(selected.length===10) break;
-        }
+    if (selected.length !== 10) {
+      const keep = [...selected];
+      const keepIds = new Set(keep.map(photo => String(photo.id)));
+      const extras = [...allEligible].filter(photo => !keepIds.has(String(photo.id)));
+      for (let i=extras.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [extras[i],extras[j]]=[extras[j],extras[i]];
       }
-      if(!added) break;
-      round++;
+      selected = [...keep, ...extras.slice(0, Math.max(0, 10-keep.length))];
     }
     if(!selected.length) {
       track.innerHTML='<p class="ny-photo-loading" dir="rtl">لسه مفيش صور في ألبوماتنا.. بس أجمل الذكريات لسه جاية ❤️</p>';
