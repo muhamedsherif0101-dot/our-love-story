@@ -149,7 +149,10 @@ function setupLoveLetter() {
       };
       image.onerror = finish;
       image.src = photo.url;
-      if (image.complete) finish();
+      if (image.complete) {
+        if (image.naturalWidth && image.decode) image.decode().catch(() => {}).then(finish);
+        else finish();
+      }
     })));
     return photos;
   }
