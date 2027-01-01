@@ -131,6 +131,29 @@ function setupLoveLetter() {
     return photos.filter(photo=>urls.has(photo.path)).map(photo=>({...photo,url:urls.get(photo.path)}));
   }
 
+  // Download and decode each image before its story stage is shown.
+  async function preloadPhotoImages(photos) {
+    await Promise.all(photos.map(photo => new Promise(resolve => {
+      const image = new Image();
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        resolve(photo);
+      };
+      image.decoding = "async";
+      image.loading = "eager";
+      image.onload = async () => {
+        try { if (image.decode) await image.decode(); } catch (_) {}
+        finish();
+      };
+      image.onerror = finish;
+      image.src = photo.url;
+      if (image.complete) finish();
+    })));
+    return photos;
+  }
+
   function makeTreeOrnaments(photos, className, interactive=false) {
     const holder=$(className);
     if(!holder) return;
@@ -168,7 +191,7 @@ function setupLoveLetter() {
     const track=$(trackId);
     if(!track)return 0;
     track.innerHTML='<p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p>';
-    const signed=await signedPhotoSet(photos);
+    const signed=photos.every(photo=>photo.url) ? photos : await signedPhotoSet(photos);
     track.innerHTML="";
     signed.forEach((photo,index)=>{
       const card=document.createElement("article");
@@ -178,7 +201,7 @@ function setupLoveLetter() {
       const image=document.createElement("img");
       image.src=photo.url;
       image.alt="A memory from "+photo.albumTitle;
-      image.loading=index<3?"eager":"lazy";
+      image.loading="eager";
       image.decoding="async";
       frame.appendChild(image);
       const caption=document.createElement("div");
@@ -236,13 +259,6 @@ function setupLoveLetter() {
       $("holidayTreeSection")?.classList.remove("hidden");
       $("holidayEffects")?.classList.remove("hidden");
       document.body.classList.add("holiday-active");
-      try {
-        const sets=await fetchNewYearPhotoSets();
-        nyTreePhotosCache=await signedPhotoSet(sets.tree);
-        makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
-      } catch(error) {
-        console.error("Holiday tree photos could not load:",error);
-      }
       if(!isAdminPreview) {
         const remaining=endsAt.getTime()-Date.now();
         if(remaining>0) window.setTimeout(()=>{
@@ -257,6 +273,41 @@ function setupLoveLetter() {
       let alreadySeen=false;
       try { alreadySeen=localStorage.getItem(NY_SEEN_KEY)==="yes"; } catch(error) { console.warn(error); }
       shouldShow=!alreadySeen&&now>=new Date(2026,11,31,23,55,0)&&now<endsAt;
+    }
+    // Share one album query and signed-URL set across all three story stages.
+    let photoSetsPromise = null;
+    let openingPhotosPromise = null;
+    let treePhotosPromise = null;
+    const getPhotoSets = () => photoSetsPromise ||= fetchNewYearPhotoSets();
+    const getOpeningPhotos = () => openingPhotosPromise ||= (async () => {
+      const sets = await getPhotoSets();
+      const photos = await signedPhotoSet(sets.opening);
+      await preloadPhotoImages(photos);
+      return photos;
+    })();
+    const getTreePhotos = () => treePhotosPromise ||= (async () => {
+      // During the surprise, opening photos have priority. Tree photos start
+      // downloading only after all ten opening photos are ready.
+      if (shouldShow) await getOpeningPhotos();
+      const sets = await getPhotoSets();
+      const photos = await signedPhotoSet(sets.tree);
+      await preloadPhotoImages(photos);
+      return photos;
+    })();
+    const showHolidayTree = photos => {
+      nyTreePhotosCache = photos;
+      if (holidayActive) makeTreeOrnaments(photos, "holidayTreePhotos");
+    };
+
+    if (shouldShow) {
+      getOpeningPhotos()
+        .then(() => getTreePhotos())
+        .then(showHolidayTree)
+        .catch(error => console.error("New Year photo preloading error:", error));
+    } else if (holidayActive) {
+      getTreePhotos().then(showHolidayTree).catch(error => {
+        console.error("Holiday tree photos could not load:", error);
+      });
     }
     if(!shouldShow) return;
 
@@ -307,24 +358,36 @@ function setupLoveLetter() {
       button.textContent="بنجهز ذكرياتنا...";
       setStage("memories");
       try {
-        const sets=await fetchNewYearPhotoSets();
-        openingPhotos=sets.opening;
-        nyTreePhotosCache=await signedPhotoSet(sets.tree);
+        openingPhotos=await getOpeningPhotos();
+        // The six tree photos begin loading in the background after the ten
+        // opening photos have finished preloading.
+        getTreePhotos().then(showHolidayTree).catch(error => {
+          console.error("Tree photo preloading error:", error);
+        });
         await loadOpeningMemories(openingPhotos);
       } catch(error) {
         console.error("Opening memories error:",error);
         $("newYearPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
       } finally { button.disabled=false; button.textContent="يلا نفتكر أحلى لحظاتنا ♡"; }
     });
-    $("nyAccept2027Btn")?.addEventListener("click",()=>{
+    $("nyAccept2027Btn")?.addEventListener("click",async()=>{
       setStage("tree");
-      makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments",true);
-      makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
       const status=$("nyTreeStatus");
       const gift=$("nyStoryTree")?.closest(".ny-real-tree-wrap")?.querySelector(".ny-photo-gift");
       const next=$("nyTreeNextBtn");
-      if(status)status.textContent="دوسي على صندوق بابا نويل عشان نطلع أول صورة ❤️";
+      if(status)status.textContent="بنجهز صور الشجرة ❤️";
+      if(gift)gift.disabled=true;
       if(next){next.disabled=true;next.hidden=true;}
+      try {
+        nyTreePhotosCache=await getTreePhotos();
+        makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments",true);
+        makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
+        if(status)status.textContent="دوسي على صندوق بابا نويل عشان نطلع أول صورة ❤️";
+      } catch(error) {
+        console.error("Tree stage photos error:",error);
+        if(status)status.textContent="مش قادرين نجهز صور الشجرة دلوقتي ❤️";
+        return;
+      }
       if(gift && !gift.dataset.clickReady){
         gift.dataset.clickReady="yes";
         gift.addEventListener("click",()=>{
@@ -352,7 +415,7 @@ function setupLoveLetter() {
       updateNewYearTogetherCounter();
       setStage("six-memories");
       try {
-        if(!nyTreePhotosCache.length) nyTreePhotosCache=await signedPhotoSet((await fetchNewYearPhotoSets()).tree);
+        nyTreePhotosCache=await getTreePhotos();
         await loadCaptionedMemories(nyTreePhotosCache);
       } catch(error) {
         console.error("Captioned memories error:",error);
