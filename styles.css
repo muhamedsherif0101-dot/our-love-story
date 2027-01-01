@@ -1844,3 +1844,150 @@ body.new-year-open{overflow:hidden}
 }
 .holiday-tree-lights:before{top:8%;transform:rotate(8deg)}
 .holiday-tree-lights:after{top:42%;transform:rotate(-7deg)}
+
+
+/* Mobile-first New Year layout: one scroll container, natural stage heights. */
+.new-year-overlay{
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  height:100vh;
+  height:100dvh;
+  min-height:100vh;
+  min-height:100dvh;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:auto;
+  touch-action:pan-y;
+  padding: max(12px,env(safe-area-inset-top)) 12px max(22px,env(safe-area-inset-bottom));
+}
+.new-year-overlay.hidden{display:none!important}
+.ny-experience{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  align-items:stretch;
+  width:min(900px,100%);
+  min-height:calc(100dvh - 34px);
+  height:auto!important;
+  max-height:none!important;
+  margin:0 auto;
+  padding:clamp(20px,4vw,44px);
+  overflow:visible!important;
+}
+.ny-screen,
+.ny-screen[data-ny-stage],
+.ny-screen[data-ny-stage="letter"],
+.ny-screen[data-ny-stage="tree"],
+.ny-screen[data-ny-stage="six-memories"]{
+  box-sizing:border-box;
+  width:100%;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.ny-kicker{overflow-wrap:anywhere;letter-spacing:clamp(1px,1vw,3px)}
+.ny-section-title{overflow-wrap:anywhere;font-size:clamp(27px,6vw,48px)}
+.ny-letter-paper{
+  box-sizing:border-box;
+  width:min(590px,100%);
+  max-height:none!important;
+  height:auto!important;
+  overflow:visible!important;
+  padding:clamp(18px,4vw,38px);
+}
+.ny-letter-paper p{overflow-wrap:anywhere;word-break:normal}
+.ny-envelope-trigger{max-width:100%;margin:clamp(12px,3vw,26px) auto 0}
+.ny-envelope{width:min(310px,72vw,calc(100vw - 70px))}
+.ny-tree-stage{padding:8px 0 30px!important}
+.ny-tree-stage .ny-real-tree-wrap{
+  box-sizing:border-box;
+  width:min(440px,100%);
+  padding:0 0 112px;
+  margin:12px auto 0;
+}
+.ny-tree-stage .ny-real-tree{
+  width:min(330px,78vw,100%);
+  max-width:100%;
+}
+.ny-tree-stage .ny-photo-gift{bottom:0}
+.ny-tree-stage #nyTreeNextBtn{margin-top:18px}
+#nySixPhotoRail{
+  box-sizing:border-box;
+  width:100%;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+#nySixPhotoTrack{box-sizing:border-box;width:100%;min-width:0}
+#nySixPhotoTrack .ny-polaroid{
+  box-sizing:border-box;
+  width:min(100%,440px);
+  max-width:100%;
+}
+#nySixPhotoTrack .ny-polaroid-image img{
+  width:100%;
+  height:auto;
+  max-height:none;
+  object-fit:contain!important;
+}
+@media(max-width:650px){
+  .new-year-overlay{
+    padding: max(8px,env(safe-area-inset-top)) 8px max(20px,env(safe-area-inset-bottom));
+  }
+  .ny-experience{
+    width:100%;
+    min-height:calc(100dvh - 28px);
+    padding:22px 13px 30px;
+    border-radius:16px;
+  }
+  .ny-screen{padding-inline:0}
+  .ny-kicker{font-size:9px;line-height:1.7;margin-bottom:14px}
+  .ny-welcome-title{font-size:clamp(34px,10vw,54px);letter-spacing:-1px}
+  .ny-year{font-size:clamp(48px,14vw,68px);letter-spacing:5px}
+  .ny-section-title{font-size:clamp(27px,8vw,38px);line-height:1.2;margin-bottom:14px}
+  .ny-arabic{font-size:13px;line-height:2}
+  .ny-gold-button{width:min(100%,360px);min-height:48px;padding:12px 16px;white-space:normal}
+  .ny-envelope-trigger{width:100%;padding:8px 0;gap:12px}
+  .ny-envelope{height:clamp(135px,44vw,165px)}
+  .ny-letter-paper{margin-top:14px;padding:18px 14px}
+  .ny-letter-heading{font-size:22px}
+  .ny-letter-paper p{font-size:13px;line-height:2}
+  .ny-tree-stage .ny-real-tree-wrap{width:100%;padding-bottom:108px;margin-top:8px}
+  .ny-tree-stage .ny-real-tree{width:min(300px,84vw);height:360px}
+  .ny-tree-stage .ny-photo-gift{transform:translateX(-50%) scale(.88);transform-origin:top center}
+  .ny-tree-stage .ny-kicker{margin-bottom:10px}
+  .ny-tree-stage .ny-arabic{margin:8px 0}
+  #nySixPhotoRail{margin:10px auto 8px;padding:4px 2px 14px}
+  #nySixPhotoTrack{gap:16px}
+  #nySixPhotoTrack .ny-polaroid{width:100%;padding:9px 9px 13px}
+  #nySixPhotoTrack .ny-polaroid-image{height:auto;aspect-ratio:auto;overflow:visible}
+  #nySixPhotoTrack .ny-polaroid-image img{display:block;width:100%;height:auto;max-width:100%;object-fit:contain!important}
+  #nySixPhotoTrack .ny-polaroid-caption{font-size:17px;min-height:38px}
+}
+/* Softer, fuller evergreen branches instead of sharp stacked triangles. */
+.ny-tree-layer{
+  clip-path:polygon(50% 0,56% 5%,60% 10%,58% 13%,67% 18%,63% 22%,73% 27%,69% 31%,81% 37%,76% 41%,88% 48%,82% 52%,96% 60%,88% 64%,100% 73%,91% 77%,97% 87%,85% 89%,93% 100%,7% 100%,15% 89%,3% 87%,9% 77%,0 73%,12% 64%,4% 60%,18% 52%,12% 48%,24% 41%,19% 37%,31% 31%,27% 27%,37% 22%,33% 18%,42% 13%,40% 10%,44% 5%);
+  background:
+    radial-gradient(ellipse at 50% 12%,#78a66a 0 4%,transparent 35%),
+    radial-gradient(ellipse at 20% 72%,#3d7549 0 9%,transparent 42%),
+    radial-gradient(ellipse at 78% 70%,#092817 0 13%,transparent 44%),
+    repeating-linear-gradient(150deg,transparent 0 9px,#b8d39a20 10px 11px,transparent 12px 19px),
+    linear-gradient(105deg,#071b12 0%,#1c4b2b 23%,#39764a 45%,#174027 72%,#06170f 100%);
+  filter:drop-shadow(0 8px 7px #0009);
+}
+.ny-tree-layer:after{
+  background:
+    repeating-linear-gradient(155deg,transparent 0 7px,#c8d9a51b 8px 9px,transparent 10px 15px),
+    linear-gradient(150deg,#ffffff20,transparent 35%,#0006 88%);
+}
+@media(max-width:650px){
+  .ny-tree-stage .ny-real-tree{height:360px}
+  .ny-tree-layer.layer-one{top:34px}
+  .ny-tree-layer.layer-two{top:91px}
+  .ny-tree-layer.layer-three{top:158px}
+  .ny-tree-layer.layer-four{top:235px}
+}
