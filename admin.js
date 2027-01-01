@@ -1290,8 +1290,7 @@ function editAlbum(a) {
 
       await loadEditableContent();
 await loadLoveLetterSettings();
-// Let the rest of Admin Studio open while the photo picker loads in the background.
-loadNewYearPhotoPicker();
+await loadNewYearTreePicker();
 renderPhotoSelection();
 await refresh();
 await loadAdminMusic();
