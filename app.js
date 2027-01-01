@@ -200,28 +200,20 @@ function setupLoveLetter() {
         image.alt="";
         image.decoding="async";
         image.loading="eager";
-        image.onload=()=>{
-          if(image.naturalWidth<=0){finish(new Error("Invalid image"));return;}
-          if(typeof image.decode==="function"){
-            image.decode().then(()=>finish()).catch(error=>finish(error));
-          }else finish();
-        };
+        image.onload=()=>finish(image.naturalWidth>0?null:new Error("Invalid image"));
         image.onerror=()=>finish(new Error("Image request failed"));
         holder.appendChild(image);
         image.src=photo.url;
-        if(image.complete&&image.naturalWidth>0){
-          if(typeof image.decode==="function")image.decode().then(()=>finish()).catch(error=>finish(error));
-          else finish();
-        }
+        if(image.complete&&image.naturalWidth>0)finish();
       };
       run();
     });
     try {
-      // Safari on iPhone can fail when many full-resolution photos are decoded
-      // simultaneously. Keep only two downloads active, and finish this set
-      // completely before the next set is allowed to start.
-      for(let index=0;index<photos.length;index+=2){
-        await Promise.all(photos.slice(index,index+2).map(preloadOne));
+      // Download a few full-resolution photos in parallel. Use a smaller
+      // batch on phones to protect memory, and a wider batch on desktop.
+      const concurrency=window.matchMedia?.("(max-width: 700px)")?.matches?3:5;
+      for(let index=0;index<photos.length;index+=concurrency){
+        await Promise.all(photos.slice(index,index+concurrency).map(preloadOne));
       }
       return photos;
     } finally {
@@ -251,9 +243,9 @@ function setupLoveLetter() {
       ornament.style.setProperty("--tree-y",positions[index].y+"%");
       ornament.style.setProperty("--tree-angle",positions[index].angle+"deg");
       ornament.style.setProperty("--tree-delay",interactive?"0s":(index*.22)+"s");
-      const image=photo.preloadedImage
-        ? photo.preloadedImage.cloneNode(false)
-        : document.createElement("img");
+      // Move the already-downloaded image node into its card. Cloning can
+      // trigger another image request/decoding pass on some mobile browsers.
+      const image=photo.preloadedImage || document.createElement("img");
       image.alt="Our memory";
       image.loading="eager";
       image.decoding="async";
