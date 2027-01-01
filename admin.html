@@ -49,6 +49,20 @@
       </div>
     </section>
 
+    <section class="admin-panel new-year-photo-admin">
+      <div class="panel-heading"><div><span class="section-kicker">NEW YEAR 2027 SURPRISE</span><h2>Choose the ten memories</h2></div><span class="pill">Photo selection</span></div>
+      <p class="arabic muted" dir="rtl">اختار العشر صور اللي هتظهر للولو. علّم على أي صورة عايز تغيرها، وتقدر تحدد ألبوم العيد أو أي ألبوم تاني للصورة البديلة. الصور من ألبوم First Day مستبعدة نهائيًا.</p>
+      <div class="ny-admin-tools">
+        <span id="nyAdminSelectionCount" class="selection-count">Loading photos…</span>
+        <button id="nyAdminReplaceBtn" class="secondary-btn" type="button" disabled>بدّل الصور المحددة</button>
+      </div>
+      <div id="nyAdminPhotoGrid" class="ny-admin-photo-grid"><p class="loading">Loading photos…</p></div>
+      <div class="ny-admin-save-row">
+        <button id="nyAdminSaveBtn" class="primary-btn" type="button" disabled>OK – تثبيت الصور العشرة ❤️</button>
+        <p id="nyAdminPhotoStatus" class="message" role="status"></p>
+      </div>
+    </section>
+
     <section class="admin-panel album-create-panel">
       <div class="panel-heading"><div><span class="section-kicker">SAVE A NEW CHAPTER</span><h2 id="formHeading">Create a memory album</h2></div><span class="pill">Our Memories</span></div>
       <form id="albumForm" class="stack">
