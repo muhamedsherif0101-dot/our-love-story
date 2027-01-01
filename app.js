@@ -155,15 +155,13 @@ function setupLoveLetter() {
     });
   }
 
-  async function loadNewYearMemories(opening) {
-    const track=$("newYearPhotoTrack");
-    const rail=$("newYearPhotoRail");
-    const progress=$("newYearPhotoProgress");
-    if(!track||!rail) return 0;
+  async function renderMemoryCards(photos, trackId, progressId, captions) {
+    const track=$(trackId);
+    if(!track)return 0;
     track.innerHTML='<p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p>';
-    const photos=await signedPhotoSet(opening.slice(0,6));
+    const signed=await signedPhotoSet(photos);
     track.innerHTML="";
-    photos.forEach((photo,index)=>{
+    signed.forEach((photo,index)=>{
       const card=document.createElement("article");
       card.className="ny-polaroid";
       const frame=document.createElement("div");
@@ -176,13 +174,25 @@ function setupLoveLetter() {
       frame.appendChild(image);
       const caption=document.createElement("div");
       caption.className="ny-polaroid-caption";
-      caption.textContent=NY_MEMORY_CAPTIONS[index];
+      caption.textContent=captions ? captions[index] : "♡";
       card.append(frame,caption);
       track.appendChild(card);
     });
-    if(progress) progress.textContent=photos.length+" ذكريات من حكايتنا ❤️";
-    rail.scrollLeft=0;
-    return photos.length;
+    const progress=$(progressId);
+    if(progress)progress.textContent=signed.length+" ذكريات من حكايتنا ❤️";
+    return signed.length;
+  }
+
+  async function loadOpeningMemories(opening) {
+    const rail=$("newYearPhotoRail");
+    if(rail)rail.scrollLeft=0;
+    return renderMemoryCards(opening.slice(0,10),"newYearPhotoTrack","newYearPhotoProgress",null);
+  }
+
+  async function loadCaptionedMemories(opening) {
+    const rail=$("nySixPhotoRail");
+    if(rail)rail.scrollLeft=0;
+    return renderMemoryCards(opening.slice(0,6),"nySixPhotoTrack","nySixPhotoProgress",NY_MEMORY_CAPTIONS);
   }
 
   function updateNewYearTogetherCounter() {
@@ -270,28 +280,32 @@ function setupLoveLetter() {
       const button=event.currentTarget;
       if(button.disabled)return;
       button.disabled=true;
-      button.textContent="بنجهز الشجرة...";
-      setStage("tree");
+      button.textContent="بنجهز ذكرياتنا...";
+      setStage("memories");
       try {
         const sets=await fetchNewYearPhotoSets();
         openingPhotos=sets.opening;
-        if(nyTreePhotosCache.length!==6) nyTreePhotosCache=await signedPhotoSet(sets.tree);
-        makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments");
-        makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
-        $("nyTreeStatus").textContent="علقنا ٦ صور مختلفة عن صور بداية المفاجأة ❤️";
-      } catch(error) {
-        console.error("Tree stage error:",error);
-        $("nyTreeStatus").textContent="حصلت مشكلة في تجهيز صور الشجرة.";
-      } finally { button.disabled=false; button.textContent="يلا نزيّن شجرتنا ♡"; }
-    });
-    $("nyTreeNextBtn")?.addEventListener("click",async()=>{
-      setStage("memories");
-      try {
-        if(!openingPhotos.length) openingPhotos=(await fetchNewYearPhotoSets()).opening;
-        await loadNewYearMemories(openingPhotos);
+        nyTreePhotosCache=await signedPhotoSet(sets.tree);
+        await loadOpeningMemories(openingPhotos);
       } catch(error) {
         console.error("Opening memories error:",error);
         $("newYearPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
+      } finally { button.disabled=false; button.textContent="يلا نفتكر أحلى لحظاتنا ♡"; }
+    });
+    $("nyAccept2027Btn")?.addEventListener("click",()=>{
+      setStage("tree");
+      makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments");
+      makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
+      $("nyTreeStatus").textContent="علقنا ٦ صور مختلفة عن صور بداية المفاجأة ❤️";
+    });
+    $("nyTreeNextBtn")?.addEventListener("click",async()=>{
+      setStage("six-memories");
+      try {
+        if(!openingPhotos.length) openingPhotos=(await fetchNewYearPhotoSets()).opening;
+        await loadCaptionedMemories(openingPhotos);
+      } catch(error) {
+        console.error("Captioned memories error:",error);
+        $("nySixPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
       }
     });
     $("nyCounterNextBtn")?.addEventListener("click",()=>{updateNewYearTogetherCounter();setStage("counter");});
