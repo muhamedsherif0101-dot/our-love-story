@@ -129,22 +129,15 @@
     <div class="ny-experience">
       <div class="new-year-preview-label hidden">ADMIN PREVIEW · REAL SURPRISE NOT USED</div>
       <section class="ny-screen is-active" data-ny-stage="welcome">
-        <p class="ny-kicker">A NEW CHAPTER · JUST FOR YOU</p>
-        <div class="ny-gold-heart" aria-hidden="true">♡</div>
-        <h1 class="ny-welcome-title">Happy New Year<br><span>Lola 😘</span></h1>
-        <div class="ny-year">2027</div>
+        <p class="ny-kicker">A NEW CHAPTER · JUST FOR YOU</p><div class="ny-gold-heart" aria-hidden="true">♡</div>
+        <h1 class="ny-welcome-title">Happy New Year<br><span>Lola 😘</span></h1><div class="ny-year">2027</div>
         <p class="ny-arabic" dir="rtl">كل سنة وإنتي أجمل حاجة في حياتي ❤️</p>
         <button id="nyStartBtn" class="ny-gold-button" type="button">كمّلي المفاجأة ♡</button>
       </section>
       <section class="ny-screen" data-ny-stage="letter" hidden>
-        <p class="ny-kicker">A LITTLE SOMETHING FROM MY HEART</p>
-        <h2 class="ny-section-title">A Letter For You</h2>
+        <p class="ny-kicker">A LITTLE SOMETHING FROM MY HEART</p><h2 class="ny-section-title">A Letter For You</h2>
         <button id="nyEnvelopeBtn" class="ny-envelope-trigger" type="button" aria-label="افتحي جوابك يا لولا">
-          <span class="ny-envelope">
-            <span class="ny-letter-peek"></span><span class="ny-envelope-back"></span>
-            <span class="ny-envelope-front"></span><span class="ny-envelope-flap"></span>
-            <span class="ny-envelope-seal">♥</span>
-          </span>
+          <span class="ny-envelope"><span class="ny-letter-peek"></span><span class="ny-envelope-back"></span><span class="ny-envelope-front"></span><span class="ny-envelope-flap"></span><span class="ny-envelope-seal">♥</span></span>
           <span class="ny-envelope-hint">افتحي جوابك يا لولا</span>
         </button>
         <article id="nyLetter" class="ny-letter-paper" hidden>
@@ -153,19 +146,53 @@
           <button id="nyMemoriesBtn" class="ny-gold-button" type="button">يلا نفتكر أحلى لحظاتنا ♡</button>
         </article>
       </section>
+      <section class="ny-screen ny-tree-stage" data-ny-stage="tree" hidden>
+        <p class="ny-kicker">A TREE FULL OF OUR MOMENTS</p><h2 class="ny-section-title">Our Christmas Tree <span>♡</span></h2>
+        <p class="ny-arabic" dir="rtl">ست صور.. وست حكايات بنزيّن بيهم سنتنا الجديدة ❤️</p>
+        <div class="ny-real-tree-wrap"><div id="nyStoryTree" class="ny-real-tree"><div class="ny-tree-star">★</div><div class="ny-tree-top"></div><div class="ny-tree-layer layer-one"></div><div class="ny-tree-layer layer-two"></div><div class="ny-tree-layer layer-three"></div><div class="ny-tree-layer layer-four"></div><div class="ny-tree-trunk"></div><div class="ny-tree-garland"></div><div id="nyTreeOrnaments" class="ny-tree-ornaments"></div></div><div class="ny-tree-gifts"><span></span><span></span><span></span></div></div>
+        <p id="nyTreeStatus" class="ny-photo-progress" dir="rtl">بنعلّق ذكرياتنا على الشجرة ❤️</p>
+        <button id="nyTreeNextBtn" class="ny-gold-button" type="button">نكمل حكايتنا ♡</button>
+      </section>
       <section class="ny-screen" data-ny-stage="memories" hidden>
-        <p class="ny-kicker">EVERY PICTURE HOLDS A LITTLE PIECE OF US</p>
-        <h2 class="ny-section-title">Our Memories <span>♡</span></h2>
-        <p class="ny-arabic" dir="rtl">عشر صور.. وعشر حكايات من أجمل لحظاتنا سوا</p>
-        <div id="newYearPhotoRail" class="ny-photo-rail" aria-label="ذكرياتنا بالصور">
-          <div id="newYearPhotoTrack" class="ny-photo-track"><p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p></div>
-        </div>
+        <p class="ny-kicker">EVERY PICTURE HOLDS A LITTLE PIECE OF US</p><h2 class="ny-section-title">Our Memories <span>♡</span></h2>
+        <p class="ny-arabic" dir="rtl">ست صور.. وست حكايات من أجمل لحظاتنا سوا</p>
+        <div id="newYearPhotoRail" class="ny-photo-rail" aria-label="ذكرياتنا بالصور"><div id="newYearPhotoTrack" class="ny-photo-track"><p class="ny-photo-loading" dir="rtl">بنجهز ذكرياتنا ❤️</p></div></div>
         <p id="newYearPhotoProgress" class="ny-photo-progress" dir="rtl">ذكرياتنا ❤️</p>
-        <button id="closeNewYearSurprise" class="ny-gold-button ny-final-button" type="button">موافقة ندخل 2027 مع بعض؟</button>
-        <p class="ny-final-note" dir="rtl">وأجمل حكاية لسه جاية ❤️</p>
+        <button id="nyCounterNextBtn" class="ny-gold-button" type="button">فاكرة كل لحظة؟ ♡</button>
+      </section>
+      <section class="ny-screen" data-ny-stage="counter" hidden>
+        <p class="ny-kicker">EVERY SECOND WITH YOU IS A GIFT</p><h2 class="ny-section-title">Our Time Together <span>♡</span></h2>
+        <p class="ny-arabic" dir="rtl">بقالنا سوا من ٣١ ديسمبر ٢٠٢٥</p>
+        <div class="ny-countdown-grid" id="nyTogetherCounter"><div><strong id="nyDays">0</strong><span>يوم</span></div><div><strong id="nyHours">00</strong><span>ساعة</span></div><div><strong id="nyMinutes">00</strong><span>دقيقة</span></div><div><strong id="nySeconds">00</strong><span>ثانية</span></div></div>
+        <p class="ny-arabic" dir="rtl">وكل يوم معاكي هو أجمل هدية ❤️</p>
+        <button id="nyDatesNextBtn" class="ny-gold-button" type="button">تواريخ مش هننساها ♡</button>
+      </section>
+      <section class="ny-screen" data-ny-stage="dates" hidden>
+        <p class="ny-kicker">THE DAYS THAT MADE US</p><h2 class="ny-section-title">Dates To Remember <span>♡</span></h2>
+        <div class="ny-date-list" dir="rtl">
+          <article><span>♡</span><div><strong>أول مرة شوفتها</strong><time>19 نوفمبر 2025</time></div></article>
+          <article><span>♡</span><div><strong>أول خروجة لينا</strong><time>6 ديسمبر 2025</time></div></article>
+          <article><span>♡</span><div><strong>فاكرة اليوم ده</strong><time>12 يناير 2026</time></div></article>
+        </div>
+        <button id="nyNotesNextBtn" class="ny-gold-button" type="button">فيه كلام ليكي كمان ❤️</button>
+      </section>
+      <section class="ny-screen" data-ny-stage="notes" hidden>
+        <p class="ny-kicker">A FEW WORDS, FOREVER YOURS</p><h2 class="ny-section-title">Little Love Notes <span>♡</span></h2>
+        <div class="ny-hanging-notes" dir="rtl">
+          <article>يارب كل السنين سوا <span>♡</span></article>
+          <article>بحبك جدا وبموت فيكي <span>♡</span></article>
+          <article>Merry Christmas <span>♡</span></article>
+        </div>
+        <p class="ny-arabic" dir="rtl">كل سنة وإنتي معايا يا أجمل حاجة في عمري ❤️</p>
+        <button id="closeNewYearSurprise" class="ny-gold-button ny-final-button" type="button">ندخل موقعنا ❤️</button>
       </section>
     </div>
   </section>
+  <section id="holidayTreeSection" class="holiday-tree-section hidden" aria-label="Our Christmas tree">
+    <div class="holiday-heading"><span>OUR LITTLE CHRISTMAS CORNER</span><h2>Our Tree of Memories ♡</h2><p class="arabic" dir="rtl">كل صورة هنا حكاية.. وكل حكاية ليها مكان في قلبي ❤️</p></div>
+    <div class="holiday-tree-scene"><div class="holiday-tree" id="holidayTree"><div class="holiday-tree-star">★</div><div class="holiday-tree-layer h-layer-one"></div><div class="holiday-tree-layer h-layer-two"></div><div class="holiday-tree-layer h-layer-three"></div><div class="holiday-tree-layer h-layer-four"></div><div class="holiday-tree-trunk"></div><div class="holiday-tree-lights"></div><div id="holidayTreePhotos" class="holiday-tree-photos"></div></div><div class="holiday-tree-gifts"><span></span><span></span><span></span></div></div>
+  </section>
+  <div id="holidayEffects" class="holiday-effects hidden" aria-hidden="true"><div class="holiday-snow"></div><i class="firework fw-one"></i><i class="firework fw-two"></i><i class="firework fw-three"></i><i class="firework fw-four"></i></div>
 
 </body>
 </html>
