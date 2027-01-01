@@ -129,6 +129,207 @@ const VIDEO_BUCKET = "memory-videos";
   });
 
 
+  // Curated New Year 2027 photo selection. Stored in the existing site_content table.
+  const NEW_YEAR_PHOTO_KEY = "new_year_2027_photo_ids";
+  let nyAdminCandidates = [];
+  let nyAdminSelection = [];
+  let nyAdminMarked = new Set();
+  let nyAdminUsedIds = new Set();
+
+  function shufflePhotos(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  async function signNewYearAdminPhotos(photos) {
+    if (!photos.length) return [];
+    const { data, error } = await db.storage.from(BUCKET)
+      .createSignedUrls(photos.map(photo => photo.path), 3600);
+    if (error) throw error;
+    const urls = new Map((data || []).filter(row => row.signedUrl).map(row => [row.path, row.signedUrl]));
+    return photos.filter(photo => urls.has(photo.path)).map(photo => ({ ...photo, signedUrl: urls.get(photo.path) }));
+  }
+
+  function setNewYearAdminStatus(text, bad = false) {
+    const status = $("nyAdminPhotoStatus");
+    if (!status) return;
+    status.textContent = text;
+    status.className = bad ? "message error" : "message";
+  }
+
+  function renderNewYearAdminPhotos() {
+    const grid = $("nyAdminPhotoGrid");
+    const count = $("nyAdminSelectionCount");
+    const replace = $("nyAdminReplaceBtn");
+    const save = $("nyAdminSaveBtn");
+    if (!grid) return;
+    grid.innerHTML = "";
+    nyAdminSelection.forEach((photo, index) => {
+      const card = document.createElement("article");
+      card.className = "ny-admin-photo-card";
+      const image = document.createElement("img");
+      image.src = photo.signedUrl;
+      image.alt = "Memory from " + photo.albumTitle;
+      image.loading = index < 4 ? "eager" : "lazy";
+      image.decoding = "async";
+      const details = document.createElement("div");
+      details.className = "ny-admin-photo-details";
+      const album = document.createElement("strong");
+      album.textContent = photo.albumTitle;
+      const label = document.createElement("label");
+      label.className = "ny-admin-change-label";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = nyAdminMarked.has(index);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) nyAdminMarked.add(index);
+        else nyAdminMarked.delete(index);
+        sourceSelect.hidden = !checkbox.checked;
+        replace.disabled = nyAdminMarked.size === 0;
+        count.textContent = `${nyAdminSelection.length} / 10 صور · ${nyAdminMarked.size} محددة للتغيير`;
+      });
+      label.append(checkbox, document.createTextNode(" غيّر الصورة دي"));
+      const sourceSelect = document.createElement("select");
+      sourceSelect.className = "ny-admin-source-select";
+      sourceSelect.hidden = !checkbox.checked;
+      const anyOption = document.createElement("option");
+      anyOption.value = "*";
+      anyOption.textContent = "من أي ألبوم";
+      sourceSelect.appendChild(anyOption);
+      [...new Set(nyAdminCandidates.map(item => item.albumTitle))].sort((a,b) => a.localeCompare(b)).forEach(title => {
+        const option = document.createElement("option");
+        option.value = title;
+        option.textContent = "من ألبوم " + title;
+        sourceSelect.appendChild(option);
+      });
+      details.append(album, label, sourceSelect);
+      card.append(image, details);
+      grid.appendChild(card);
+    });
+    count.textContent = `${nyAdminSelection.length} / 10 صور · ${nyAdminMarked.size} محددة للتغيير`;
+    replace.disabled = nyAdminMarked.size === 0;
+    save.disabled = nyAdminSelection.length !== 10;
+  }
+
+  async function loadNewYearPhotoPicker() {
+    const grid = $("nyAdminPhotoGrid");
+    if (!grid) return;
+    grid.innerHTML = '<p class="loading">Loading New Year photos…</p>';
+    try {
+      const { data: albums, error } = await db.from("albums")
+        .select("id,title,album_photos(id,storage_path,sort_order)")
+        .order("sort_order", { ascending: true, nullsFirst: false });
+      if (error) throw error;
+
+      nyAdminCandidates = (albums || [])
+        .filter(album => (album.title || "").trim().toLowerCase() !== "first day")
+        .flatMap(album => (album.album_photos || [])
+          .filter(photo => photo.id && photo.storage_path)
+          .map(photo => ({ id: photo.id, path: photo.storage_path, albumTitle: album.title || "Our memories" })));
+      if (nyAdminCandidates.length < 10) throw new Error("محتاجين 10 صور على الأقل من غير ألبوم First Day.");
+
+      const { data: savedRow, error: savedError } = await db.from("site_content")
+        .select("content_value").eq("content_key", NEW_YEAR_PHOTO_KEY).maybeSingle();
+      if (savedError) throw savedError;
+
+      let savedIds = [];
+      try { savedIds = JSON.parse(savedRow?.content_value || "[]"); } catch (_) {}
+      const byId = new Map(nyAdminCandidates.map(photo => [String(photo.id), photo]));
+      let chosen = Array.isArray(savedIds) && savedIds.length === 10
+        ? savedIds.map(id => byId.get(String(id))).filter(Boolean)
+        : [];
+      if (chosen.length !== 10) {
+        const eidPhotos = shufflePhotos(nyAdminCandidates.filter(photo => /eid|عيد/i.test(photo.albumTitle)));
+        const others = shufflePhotos(nyAdminCandidates.filter(photo => !eidPhotos.some(eid => eid.id === photo.id)));
+        chosen = [...eidPhotos.slice(0, 1), ...others].slice(0, 10);
+      }
+
+      nyAdminSelection = await signNewYearAdminPhotos(chosen);
+      if (nyAdminSelection.length !== 10) throw new Error("بعض الصور لم تفتح. حدّث الصفحة وجرب تاني.");
+      nyAdminUsedIds = new Set(nyAdminSelection.map(photo => String(photo.id)));
+      nyAdminMarked.clear();
+      renderNewYearAdminPhotos();
+      setNewYearAdminStatus(savedIds.length === 10 ? "دي آخر مجموعة محفوظة. تقدر تغيّر أي صورة قبل التثبيت." : "اختار الصور اللي تحب تبدّلها، وبعدها ثبّت المجموعة النهائية.");
+    } catch (error) {
+      console.error("New Year photo picker:", error);
+      grid.innerHTML = "";
+      const message = document.createElement("p");
+      message.className = "error";
+      message.textContent = error.message || "Could not load New Year photos.";
+      grid.appendChild(message);
+      $("nyAdminSelectionCount").textContent = "تعذّر تحميل الصور";
+      setNewYearAdminStatus(error.message || "Could not load photos.", true);
+    }
+  }
+
+  async function replaceMarkedNewYearPhotos() {
+    const indices = [...nyAdminMarked].sort((a,b) => a-b);
+    if (!indices.length) return;
+    const button = $("nyAdminReplaceBtn");
+    button.disabled = true;
+    setNewYearAdminStatus("بنجهّز الصور البديلة…");
+    try {
+      const cards = [...$("nyAdminPhotoGrid").querySelectorAll(".ny-admin-photo-card")];
+      const replacements = [];
+      const reserved = new Set(nyAdminSelection.map(photo => String(photo.id)));
+      for (const index of indices) {
+        const source = cards[index]?.querySelector("select")?.value || "*";
+        const pool = shufflePhotos(nyAdminCandidates.filter(photo =>
+          !reserved.has(String(photo.id)) &&
+          !nyAdminUsedIds.has(String(photo.id)) &&
+          (source === "*" || photo.albumTitle === source)
+        ));
+        if (!pool.length) {
+          throw new Error(source === "*" ? "مفيش صور بديلة متاحة حاليًا." : `مفيش صور بديلة متاحة من ألبوم ${source}.`);
+        }
+        const replacement = pool[0];
+        reserved.add(String(replacement.id));
+        replacements.push({ index, photo: replacement });
+      }
+      const signed = await signNewYearAdminPhotos(replacements.map(item => item.photo));
+      if (signed.length !== replacements.length) throw new Error("في صور بديلة مقدرناش نفتحها. جرّب مرة تانية.");
+      replacements.forEach((item, i) => {
+        nyAdminSelection[item.index] = signed[i];
+        nyAdminUsedIds.add(String(signed[i].id));
+      });
+      nyAdminMarked.clear();
+      renderNewYearAdminPhotos();
+      setNewYearAdminStatus("اتبدّلت الصور المحددة. علّم على صور تانية لو حابب تغيّرها ❤️");
+    } catch (error) {
+      console.error(error);
+      setNewYearAdminStatus(error.message || "Could not replace selected photos.", true);
+    } finally {
+      button.disabled = nyAdminMarked.size === 0;
+    }
+  }
+
+  async function saveNewYearPhotoSelection() {
+    const button = $("nyAdminSaveBtn");
+    if (nyAdminSelection.length !== 10) return;
+    button.disabled = true;
+    setNewYearAdminStatus("بنحفظ الصور العشرة…");
+    try {
+      const { error } = await db.from("site_content").upsert({
+        content_key: NEW_YEAR_PHOTO_KEY,
+        content_value: JSON.stringify(nyAdminSelection.map(photo => photo.id))
+      }, { onConflict: "content_key" });
+      if (error) throw error;
+      setNewYearAdminStatus("اتثبتت الصور العشرة بنجاح! لولا هتشوف نفس المجموعة دي ❤️");
+    } catch (error) {
+      console.error(error);
+      setNewYearAdminStatus(error.message || "Could not save the selected photos.", true);
+    } finally {
+      button.disabled = nyAdminSelection.length !== 10;
+    }
+  }
+
+  $("nyAdminReplaceBtn")?.addEventListener("click", replaceMarkedNewYearPhotos);
+  $("nyAdminSaveBtn")?.addEventListener("click", saveNewYearPhotoSelection);
+
   async function roleFor(userId) {
     const { data, error } = await db.from("user_roles").select("role").eq("user_id",userId).maybeSingle();
     if (error) throw error; return data?.role || null;
@@ -893,6 +1094,7 @@ function editAlbum(a) {
 
       await loadEditableContent();
 await loadLoveLetterSettings();
+await loadNewYearPhotoPicker();
 renderPhotoSelection();
 await refresh();
 await loadAdminMusic();
