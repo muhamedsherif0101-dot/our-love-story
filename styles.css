@@ -1806,3 +1806,41 @@ body.new-year-open{overflow:hidden}
   .ny-tree-garland i{animation:none!important}
   .tree-photo-revealed{animation:none!important;opacity:1;visibility:visible}
 }
+
+
+/* The on-page tree uses the same layered evergreen finish and warm light branches. */
+.holiday-tree-layer{
+  background:
+    radial-gradient(ellipse at 50% 12%,#65965d 0 4%,transparent 34%),
+    radial-gradient(ellipse at 22% 70%,#39764a 0 8%,transparent 40%),
+    radial-gradient(ellipse at 80% 74%,#0a2919 0 13%,transparent 43%),
+    repeating-linear-gradient(155deg,transparent 0 11px,#a9c68b1c 12px 13px,transparent 14px 20px),
+    linear-gradient(100deg,#071e14 0%,#1c4b2c 23%,#39794a 46%,#174329 70%,#061b12 100%);
+  clip-path:polygon(50% 0,57% 8%,54% 12%,65% 18%,60% 21%,73% 29%,67% 32%,82% 41%,75% 45%,91% 54%,83% 58%,100% 70%,89% 73%,98% 85%,86% 87%,94% 100%,6% 100%,14% 87%,2% 85%,11% 73%,0 70%,17% 58%,9% 54%,25% 45%,18% 41%,33% 32%,27% 29%,40% 21%,35% 18%,46% 12%,43% 8%);
+}
+.holiday-tree-lights{
+  inset:42px 2px 45px;
+  border:0;
+  border-radius:0;
+  clip-path:none;
+  opacity:1;
+  background:
+    radial-gradient(circle at 19% 19%,#fff2b4 0 2px,transparent 4px),
+    radial-gradient(circle at 77% 32%,#ffe7a0 0 2px,transparent 4px),
+    radial-gradient(circle at 35% 48%,#fff0b0 0 2px,transparent 4px),
+    radial-gradient(circle at 82% 67%,#ffe8a4 0 2px,transparent 4px),
+    radial-gradient(circle at 50% 83%,#fff2b4 0 2px,transparent 4px);
+}
+.holiday-tree-lights:before,.holiday-tree-lights:after{
+  content:"";
+  position:absolute;
+  left:8%;
+  width:84%;
+  height:42%;
+  border-bottom:2px solid #e8c779;
+  border-radius:0 0 50% 50%;
+  background:radial-gradient(circle,#fff1b4 0 2px,transparent 3.6px) 0 100%/28px 24px repeat-x;
+  filter:drop-shadow(0 0 5px #f8d98d);
+}
+.holiday-tree-lights:before{top:8%;transform:rotate(8deg)}
+.holiday-tree-lights:after{top:42%;transform:rotate(-7deg)}
