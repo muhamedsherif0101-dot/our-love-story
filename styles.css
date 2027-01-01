@@ -1140,3 +1140,14 @@ body.new-year-open{overflow:hidden}
     max-height: none !important;
   }
 }
+
+
+/* New Year polaroids: remove side frame so card matches the photo width */
+.ny-polaroid {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.ny-polaroid-image {
+  width: 100% !important;
+  margin: 0 !important;
+}
