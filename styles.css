@@ -2515,3 +2515,50 @@ img,video,iframe,canvas,svg{
     padding-right:0!important;
   }
 }
+
+
+/* New Year letter: keep the paper stable and scroll only the message text. */
+.ny-letter-paper{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  width:min(590px,100%);
+  max-height:min(76dvh,720px);
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+.ny-letter-heading{flex:0 0 auto}
+.ny-letter-paper .ny-letter-message{
+  flex:0 1 auto;
+  min-height:0;
+  max-height:min(43dvh,390px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:4px 12px 8px;
+  margin:0;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#9d6d7f88 transparent;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+}
+.ny-letter-paper .ny-letter-message::-webkit-scrollbar{width:5px}
+.ny-letter-paper .ny-letter-message::-webkit-scrollbar-thumb{border-radius:8px;background:#9d6d7f88}
+.ny-letter-paper #nyMemoriesBtn{flex:0 0 auto;margin-top:16px}
+@media(max-width:650px){
+  .ny-letter-paper{
+    width:100%;
+    max-height:76dvh;
+    margin-top:12px;
+    padding:16px 12px;
+  }
+  .ny-letter-paper .ny-letter-message{
+    max-height:43dvh;
+    padding:4px 8px 8px;
+    font-size:13px;
+    line-height:2;
+  }
+  .ny-letter-heading{font-size:22px}
+  .ny-letter-paper #nyMemoriesBtn{margin-top:12px}
+}
