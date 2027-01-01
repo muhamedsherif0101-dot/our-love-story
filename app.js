@@ -364,7 +364,7 @@ function setupLoveLetter() {
       const startY = height * (0.48 + Math.random() * 0.36);
       const color = colors[Math.floor(Math.random() * colors.length)];
       rockets.push({
-        x: startX, y: startY, px: startX, py: startY,
+        x: startX, y: startY, sx: startX, sy: startY, px: startX, py: startY,
         tx: targetX, ty: targetY, born: now,
         duration: 850 + Math.random() * 420,
         color, fromLeft,
