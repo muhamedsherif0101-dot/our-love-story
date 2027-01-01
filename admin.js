@@ -218,19 +218,51 @@ const VIDEO_BUCKET = "memory-videos";
   async function loadNewYearPhotoPicker() {
     const grid = $("nyAdminPhotoGrid");
     if (!grid) return;
-    grid.innerHTML = '<p class="loading">Loading New Year photos…</p>';
-    try {
-      const { data: albums, error } = await db.from("albums")
-        .select("id,title,album_photos(id,storage_path,sort_order)")
-        .order("sort_order", { ascending: true, nullsFirst: false });
-      if (error) throw error;
+    const count = $("nyAdminSelectionCount");
+    grid.innerHTML = '<p class="loading">بنجيب بيانات الألبومات…</p>';
+    if (count) count.textContent = "جاري تحميل الألبومات والصور";
 
-      nyAdminCandidates = (albums || [])
-        .filter(album => (album.title || "").trim().toLowerCase() !== "first day")
-        .flatMap(album => (album.album_photos || [])
-          .filter(photo => photo.id && photo.storage_path)
-          .map(photo => ({ id: photo.id, path: photo.storage_path, albumTitle: album.title || "Our memories" })));
+    try {
+      // Fetch album names first; do not ask PostgREST to nest every photo in one response.
+      const { data: albums, error: albumsError } = await db.from("albums")
+        .select("id,title")
+        .order("sort_order", { ascending: true, nullsFirst: false });
+      if (albumsError) throw albumsError;
+
+      const eligibleAlbums = (albums || []).filter(album =>
+        (album.title || "").trim().toLowerCase() !== "first day"
+      );
+      const albumTitles = new Map(eligibleAlbums.map(album => [String(album.id), album.title || "Our memories"]));
+      const albumIds = eligibleAlbums.map(album => album.id);
+      if (!albumIds.length) throw new Error("مفيش ألبومات متاحة غير First Day.");
+
+      const candidates = [];
+      const pageSize = 400;
+      for (let offset = 0; offset < 100000; offset += pageSize) {
+        if (count) count.textContent = `جاري تحميل الصور… ${candidates.length} صورة`;
+        grid.innerHTML = `<p class="loading">بنحمّل الصور على دفعات… ${candidates.length} صورة</p>`;
+        const { data: photos, error: photosError } = await db.from("album_photos")
+          .select("id,album_id,storage_path,sort_order")
+          .in("album_id", albumIds)
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (photosError) throw photosError;
+        const batch = photos || [];
+        candidates.push(...batch
+          .filter(photo => photo.id && photo.storage_path && albumTitles.has(String(photo.album_id)))
+          .map(photo => ({
+            id: photo.id,
+            path: photo.storage_path,
+            albumTitle: albumTitles.get(String(photo.album_id))
+          })));
+        if (batch.length < pageSize) break;
+      }
+
+      nyAdminCandidates = candidates;
       if (nyAdminCandidates.length < 10) throw new Error("محتاجين 10 صور على الأقل من غير ألبوم First Day.");
+
+      if (count) count.textContent = "بنجهّز مجموعة الصور الأولى…";
+      grid.innerHTML = '<p class="loading">بنجهّز روابط عرض الصور…</p>';
 
       const { data: savedRow, error: savedError } = await db.from("site_content")
         .select("content_value").eq("content_key", NEW_YEAR_PHOTO_KEY).maybeSingle();
@@ -261,7 +293,7 @@ const VIDEO_BUCKET = "memory-videos";
       message.className = "error";
       message.textContent = error.message || "Could not load New Year photos.";
       grid.appendChild(message);
-      $("nyAdminSelectionCount").textContent = "تعذّر تحميل الصور";
+      if (count) count.textContent = "تعذّر تحميل الصور";
       setNewYearAdminStatus(error.message || "Could not load photos.", true);
     }
   }
@@ -1094,7 +1126,8 @@ function editAlbum(a) {
 
       await loadEditableContent();
 await loadLoveLetterSettings();
-await loadNewYearPhotoPicker();
+// Let the rest of Admin Studio open while the photo picker loads in the background.
+loadNewYearPhotoPicker();
 renderPhotoSelection();
 await refresh();
 await loadAdminMusic();
