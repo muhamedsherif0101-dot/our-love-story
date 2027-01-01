@@ -133,34 +133,38 @@ function setupLoveLetter() {
     return signed;
   }
 
-  // Do not advance to the next photo stage until every image has loaded and decoded.
-  // Failed images reject the preload instead of silently pretending the set is ready.
+  // Preload each image to a real network-complete state. Decoding is best-effort
+  // and must never hold the whole story hostage after the browser has loaded it.
   async function preloadPhotoImages(photos) {
     await Promise.all(photos.map(photo => new Promise((resolve,reject) => {
       const image = new Image();
       let settled = false;
-      const finish = (error) => {
-        if(settled) return;
-        settled = true;
-        if(error) reject(error);
+      const finish = error => {
+        if(settled)return;
+        settled=true;
+        clearTimeout(timeout);
+        if(error)reject(error);
         else resolve(photo);
       };
-      image.decoding = "async";
-      image.loading = "eager";
-      const decode = () => {
-        if(!image.naturalWidth) {
+      const timeout=window.setTimeout(()=>{
+        if(image.complete&&image.naturalWidth)finish();
+        else finish(new Error("تحميل صورة استغرق وقت طويل. راجع اتصال الإنترنت وجرب تاني."));
+      },30000);
+      image.decoding="async";
+      image.loading="eager";
+      image.onload=()=>{
+        if(!image.naturalWidth){
           finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
           return;
         }
-        if(typeof image.decode === "function") {
-          image.decode().then(()=>finish()).catch(()=>finish());
-        } else finish();
+        // The image is downloaded; decoding is intentionally non-blocking.
+        if(typeof image.decode==="function") image.decode().catch(()=>{});
+        finish();
       };
-      image.onload = decode;
-      image.onerror = () => finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
-      image.src = photo.url;
-      if(image.complete) {
-        if(image.naturalWidth) decode();
+      image.onerror=()=>finish(new Error("تحميل صورة وقف. راجع اتصال الإنترنت وجرب تاني."));
+      image.src=photo.url;
+      if(image.complete){
+        if(image.naturalWidth)finish();
         else finish(new Error("في صورة مقدرناش نحملها. جرّب تاني."));
       }
     })));
@@ -392,16 +396,8 @@ function setupLoveLetter() {
       if(status)status.textContent="بنجهز صور الشجرة ❤️";
       if(gift)gift.disabled=true;
       if(next){next.disabled=true;next.hidden=true;}
-      try {
-        nyTreePhotosCache=await getTreePhotos();
-        makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments",true);
-        makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
-        if(status)status.textContent="دوسي على صندوق بابا نويل عشان نطلع أول صورة ❤️";
-      } catch(error) {
-        console.error("Tree stage photos error:",error);
-        if(status)status.textContent="مش قادرين نجهز صور الشجرة دلوقتي ❤️";
-        return;
-      }
+      // Bind the gift interaction before waiting for the photo request. It stays
+      // disabled until all six ornaments have been created and preloaded.
       if(gift && !gift.dataset.clickReady){
         gift.dataset.clickReady="yes";
         gift.addEventListener("click",()=>{
@@ -423,6 +419,16 @@ function setupLoveLetter() {
             if(next){next.hidden=false;next.disabled=false;}
           }
         });
+      }
+      try {
+        nyTreePhotosCache=await getTreePhotos();
+        makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments",true);
+        makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
+        if(status)status.textContent="دوسي على صندوق بابا نويل عشان نطلع أول صورة ❤️";
+      } catch(error) {
+        console.error("Tree stage photos error:",error);
+        if(status)status.textContent="مش قادرين نجهز صور الشجرة دلوقتي ❤️";
+        return;
       }
     });
     $("nyTreeNextBtn")?.addEventListener("click",async()=>{
