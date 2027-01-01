@@ -136,15 +136,19 @@ function setupLoveLetter() {
     if(!holder) return;
     holder.innerHTML="";
     const positions=[
-      {x:50,y:18},{x:29,y:37},{x:70,y:38},
-      {x:20,y:59},{x:80,y:59},{x:50,y:75}
+      {x:50,y:18,angle:-3},{x:29,y:37,angle:4},{x:70,y:38,angle:-4},
+      {x:20,y:59,angle:3},{x:80,y:59,angle:-3},{x:50,y:75,angle:2}
     ];
+    const scene=holder.closest(".ny-real-tree-wrap");
+    const gift=scene?.querySelector(".ny-photo-gift");
+    gift?.classList.remove("is-open");
     photos.slice(0,6).forEach((photo,index)=>{
       const ornament=document.createElement("div");
-      ornament.className="tree-photo-ornament";
+      ornament.className="tree-photo-ornament is-flying";
       ornament.style.setProperty("--tree-x",positions[index].x+"%");
       ornament.style.setProperty("--tree-y",positions[index].y+"%");
-      ornament.style.setProperty("--tree-delay",(index*.22)+"s");
+      ornament.style.setProperty("--tree-angle",positions[index].angle+"deg");
+      ornament.style.setProperty("--tree-delay",(index*.92)+"s");
       const image=document.createElement("img");
       image.src=photo.url;
       image.alt="Our memory";
@@ -153,6 +157,10 @@ function setupLoveLetter() {
       ornament.appendChild(image);
       holder.appendChild(ornament);
     });
+    if(gift) {
+      window.setTimeout(()=>gift.classList.add("is-open"),180);
+      window.setTimeout(()=>gift.classList.remove("is-open"),6900);
+    }
   }
 
   async function renderMemoryCards(photos, trackId, progressId, captions) {
@@ -189,10 +197,10 @@ function setupLoveLetter() {
     return renderMemoryCards(opening.slice(0,10),"newYearPhotoTrack","newYearPhotoProgress",null);
   }
 
-  async function loadCaptionedMemories(opening) {
+  async function loadCaptionedMemories(treePhotos) {
     const rail=$("nySixPhotoRail");
-    if(rail)rail.scrollLeft=0;
-    return renderMemoryCards(opening.slice(0,6),"nySixPhotoTrack","nySixPhotoProgress",NY_MEMORY_CAPTIONS);
+    if(rail){rail.scrollTop=0;rail.scrollLeft=0;}
+    return renderMemoryCards(treePhotos.slice(0,6),"nySixPhotoTrack","nySixPhotoProgress",NY_MEMORY_CAPTIONS);
   }
 
   function updateNewYearTogetherCounter() {
@@ -296,13 +304,22 @@ function setupLoveLetter() {
       setStage("tree");
       makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments");
       makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
-      $("nyTreeStatus").textContent="علقنا ٦ صور مختلفة عن صور بداية المفاجأة ❤️";
+      const status=$("nyTreeStatus");
+      if(status)status.textContent="كل صورة بتطلع من العلبة وتاخد مكانها على الشجرة ❤️";
+      const next=$("nyTreeNextBtn");
+      if(next){
+        next.disabled=true;
+        window.setTimeout(()=>{
+          next.disabled=false;
+          if(status)status.textContent="شجرتنا اتزينت بست ذكريات مختلفة ❤️";
+        },6500);
+      }
     });
     $("nyTreeNextBtn")?.addEventListener("click",async()=>{
       setStage("six-memories");
       try {
-        if(!openingPhotos.length) openingPhotos=(await fetchNewYearPhotoSets()).opening;
-        await loadCaptionedMemories(openingPhotos);
+        if(!nyTreePhotosCache.length) nyTreePhotosCache=await signedPhotoSet((await fetchNewYearPhotoSets()).tree);
+        await loadCaptionedMemories(nyTreePhotosCache);
       } catch(error) {
         console.error("Captioned memories error:",error);
         $("nySixPhotoTrack").innerHTML='<p class="ny-photo-loading" dir="rtl">مش قادرين نحمّل الصور دلوقتي ❤️</p>';
