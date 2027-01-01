@@ -1265,6 +1265,20 @@ body.new-year-open{overflow:hidden}
 .holiday-tree-photos .tree-photo-ornament{width:clamp(62px,16vw,78px);height:94px}
 .holiday-tree-gifts{bottom:0}
 .holiday-effects{position:fixed;z-index:12;inset:0;overflow:hidden;pointer-events:none}
+.holiday-effects>.firework{display:none!important}
+.holiday-snow{z-index:1;pointer-events:none}
+.holiday-fireworks-canvas{
+  position:absolute;
+  z-index:2;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  pointer-events:none;
+  mix-blend-mode:screen;
+}
+
 .holiday-snow{position:absolute;inset:-100px 0 0;opacity:.58;background-image:radial-gradient(2px 2px at 20px 30px,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 80px 90px,#fff 98%,transparent),radial-gradient(2px 2px at 150px 40px,#f7e9ce 98%,transparent),radial-gradient(1px 1px at 210px 130px,#fff 98%,transparent);background-size:260px 190px;animation:holidaySnowFall 11s linear infinite}
 .firework{
   position:absolute;
