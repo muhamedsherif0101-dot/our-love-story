@@ -131,7 +131,7 @@ function setupLoveLetter() {
     return photos.filter(photo=>urls.has(photo.path)).map(photo=>({...photo,url:urls.get(photo.path)}));
   }
 
-  function makeTreeOrnaments(photos, className) {
+  function makeTreeOrnaments(photos, className, interactive=false) {
     const holder=$(className);
     if(!holder) return;
     holder.innerHTML="";
@@ -141,14 +141,19 @@ function setupLoveLetter() {
     ];
     const scene=holder.closest(".ny-real-tree-wrap");
     const gift=scene?.querySelector(".ny-photo-gift");
-    gift?.classList.remove("is-open");
+    if(gift) {
+      gift.classList.remove("is-open");
+      gift.dataset.nextPhoto="0";
+      gift.disabled=!interactive;
+      gift.hidden=false;
+    }
     photos.slice(0,6).forEach((photo,index)=>{
       const ornament=document.createElement("div");
-      ornament.className="tree-photo-ornament is-flying";
+      ornament.className=interactive ? "tree-photo-ornament tree-photo-pending" : "tree-photo-ornament is-flying";
       ornament.style.setProperty("--tree-x",positions[index].x+"%");
       ornament.style.setProperty("--tree-y",positions[index].y+"%");
       ornament.style.setProperty("--tree-angle",positions[index].angle+"deg");
-      ornament.style.setProperty("--tree-delay",(index*.92)+"s");
+      ornament.style.setProperty("--tree-delay",interactive?"0s":(index*.22)+"s");
       const image=document.createElement("img");
       image.src=photo.url;
       image.alt="Our memory";
@@ -157,10 +162,6 @@ function setupLoveLetter() {
       ornament.appendChild(image);
       holder.appendChild(ornament);
     });
-    if(gift) {
-      window.setTimeout(()=>gift.classList.add("is-open"),180);
-      window.setTimeout(()=>gift.classList.remove("is-open"),6900);
-    }
   }
 
   async function renderMemoryCards(photos, trackId, progressId, captions) {
@@ -302,17 +303,34 @@ function setupLoveLetter() {
     });
     $("nyAccept2027Btn")?.addEventListener("click",()=>{
       setStage("tree");
-      makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments");
+      makeTreeOrnaments(nyTreePhotosCache,"nyTreeOrnaments",true);
       makeTreeOrnaments(nyTreePhotosCache,"holidayTreePhotos");
       const status=$("nyTreeStatus");
-      if(status)status.textContent="كل صورة بتطلع من العلبة وتاخد مكانها على الشجرة ❤️";
+      const gift=$("nyStoryTree")?.closest(".ny-real-tree-wrap")?.querySelector(".ny-photo-gift");
       const next=$("nyTreeNextBtn");
-      if(next){
-        next.disabled=true;
-        window.setTimeout(()=>{
-          next.disabled=false;
-          if(status)status.textContent="شجرتنا اتزينت بست ذكريات مختلفة ❤️";
-        },6500);
+      if(status)status.textContent="دوسي على صندوق بابا نويل عشان نطلع أول صورة ❤️";
+      if(next){next.disabled=true;next.hidden=true;}
+      if(gift && !gift.dataset.clickReady){
+        gift.dataset.clickReady="yes";
+        gift.addEventListener("click",()=>{
+          if(gift.disabled)return;
+          const holder=$("nyTreeOrnaments");
+          const photos=holder ? Array.from(holder.children) : [];
+          const index=Number(gift.dataset.nextPhoto||"0");
+          if(index>=photos.length)return;
+          gift.classList.add("is-open");
+          photos[index].classList.remove("tree-photo-pending");
+          photos[index].classList.add("tree-photo-revealed");
+          gift.dataset.nextPhoto=String(index+1);
+          if(status)status.textContent="ذكرى رقم "+(index+1)+" من ٦ وصلت مكانها ❤️";
+          window.setTimeout(()=>gift.classList.remove("is-open"),520);
+          if(index+1>=photos.length){
+            gift.disabled=true;
+            gift.classList.add("is-finished");
+            if(status)status.textContent="كده علّقنا كل ذكرياتنا الستة ❤️";
+            if(next){next.hidden=false;next.disabled=false;}
+          }
+        });
       }
     });
     $("nyTreeNextBtn")?.addEventListener("click",async()=>{
