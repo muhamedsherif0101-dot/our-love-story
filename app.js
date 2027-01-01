@@ -90,46 +90,77 @@ function setupLoveLetter() {
   let nyTreePhotosCache = [];
 
   async function fetchNewYearPhotoSets() {
-    const { data: albums, error } = await db.from("albums")
-      .select("id,title,album_photos(id,storage_path,sort_order)")
-      .order("sort_order", { ascending: true, nullsFirst: false });
-    if (error) throw error;
-    const eligible = (albums || []).filter(album => (album.title || "").trim().toLowerCase() !== "first day");
-    const all = eligible.flatMap(album => (album.album_photos || [])
-      .filter(photo => photo.id && photo.storage_path)
-      .map(photo => ({ id: photo.id, path: photo.storage_path, albumTitle: album.title || "Our memories" })));
+    // Read the two fixed selections first. Do not download every photo in every
+    // album just to find these sixteen IDs.
     const { data: rows, error: rowsError } = await db.from("site_content")
       .select("content_key,content_value")
       .in("content_key", [NY_OPENING_KEY, NY_TREE_KEY]);
     if (rowsError) throw rowsError;
     const settings = Object.fromEntries((rows || []).map(row => [row.content_key, row.content_value]));
-    const parseIds = value => { try { const parsed=JSON.parse(value || "[]"); return Array.isArray(parsed) ? parsed.map(String) : []; } catch (_) { return []; } };
+    const parseIds = value => {
+      try {
+        const parsed = JSON.parse(value || "[]");
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch (_) { return []; }
+    };
     const openingIds = parseIds(settings[NY_OPENING_KEY]);
-    let opening = openingIds.length === 10 ? openingIds.map(id => all.find(photo => String(photo.id) === id)).filter(Boolean) : [];
-    if (opening.length !== 10) {
-      const pool=[...all];
-      for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-      opening=pool.slice(0,10);
-    }
-    const excluded = new Set(opening.map(photo => String(photo.id)));
     const treeIds = parseIds(settings[NY_TREE_KEY]);
-    let tree = treeIds.length === 6 ? treeIds.map(id => all.find(photo => String(photo.id) === id)).filter(photo => photo && !excluded.has(String(photo.id))) : [];
-    if (tree.length !== 6) {
-      const pool=all.filter(photo=>!excluded.has(String(photo.id)));
-      for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-      tree=pool.slice(0,6);
+    if (openingIds.length !== 10 || new Set(openingIds).size !== 10) {
+      throw new Error("اختيارات الصور العشرة مش محفوظة بشكل صحيح. راجع تثبيتها من الأدمن.");
     }
-    if(opening.length!==10) throw new Error("محتاجين 10 صور افتتاحية من ألبوماتنا.");
-    if(tree.length!==6) throw new Error("محتاجين 6 صور إضافية للشجرة، غير صور البداية.");
+    if (treeIds.length !== 6 || new Set(treeIds).size !== 6 ||
+        treeIds.some(id => openingIds.includes(id))) {
+      throw new Error("اختيارات صور الشجرة الستة مش محفوظة بشكل صحيح. راجع تثبيتها من الأدمن.");
+    }
+
+    const selectedIds = [...openingIds, ...treeIds];
+    const [{ data: photos, error: photosError }, { data: albums, error: albumsError }] = await Promise.all([
+      db.from("album_photos").select("id,album_id,storage_path").in("id", selectedIds),
+      db.from("albums").select("id,title")
+    ]);
+    if (photosError) throw photosError;
+    if (albumsError) throw albumsError;
+
+    const albumTitles = new Map((albums || []).map(album => [
+      String(album.id), (album.title || "Our memories").trim()
+    ]));
+    const byId = new Map((photos || [])
+      .filter(photo => photo.id && photo.storage_path &&
+        albumTitles.has(String(photo.album_id)) &&
+        albumTitles.get(String(photo.album_id)).toLowerCase() !== "first day")
+      .map(photo => [String(photo.id), {
+        id: String(photo.id),
+        path: photo.storage_path,
+        albumTitle: albumTitles.get(String(photo.album_id)) || "Our memories"
+      }]));
+
+    const opening = openingIds.map(id => byId.get(id)).filter(Boolean);
+    const tree = treeIds.map(id => byId.get(id)).filter(Boolean);
+    if (opening.length !== 10) {
+      throw new Error("مش قادرين نلاقي كل الصور العشرة المثبتة. راجع الألبومات من الأدمن.");
+    }
+    if (tree.length !== 6) {
+      throw new Error("مش قادرين نلاقي كل صور الشجرة الستة المثبتة. راجع الألبومات من الأدمن.");
+    }
     return { opening, tree };
   }
 
   async function signedPhotoSet(photos) {
-    const { data, error } = await db.storage.from(BUCKET).createSignedUrls(photos.map(photo=>photo.path),3600);
+    const paths = photos.map(photo => photo.path);
+    console.info("[New Year] Requesting signed URLs:", paths.length, "photos");
+    const request = db.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    const timeout = new Promise((_, reject) => window.setTimeout(
+      () => reject(new Error("تجهيز روابط الصور استغرق وقت طويل. جرّب تحديث الصفحة.")), 20000
+    ));
+    const { data, error } = await Promise.race([request, timeout]);
     if(error) throw error;
-    const urls=new Map((data||[]).filter(row=>row.signedUrl).map(row=>[row.path,row.signedUrl]));
-    const signed=photos.filter(photo=>urls.has(photo.path)).map(photo=>({...photo,url:urls.get(photo.path)}));
-    if(signed.length!==photos.length) throw new Error("في صور مش متاحة دلوقتي. راجع اختيار الصور من الأدمن.");
+    const urls = new Map((data || []).filter(row => row.signedUrl).map(row => [row.path, row.signedUrl]));
+    const signed = photos.filter(photo => urls.has(photo.path)).map(photo => ({ ...photo, url: urls.get(photo.path) }));
+    console.info("[New Year] Signed image URLs ready:", signed.length, "/", photos.length);
+    if(signed.length !== photos.length) {
+      console.error("[New Year] Missing signed URLs:", paths.filter(path => !urls.has(path)));
+      throw new Error("في صور مش متاحة في التخزين. راجع الصور المثبتة من الأدمن.");
+    }
     return signed;
   }
 
